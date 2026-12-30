@@ -1,0 +1,12 @@
+include LICENSE
+include NOTICE
+include README.md
+include README_PYPI.md
+include README.ru.md
+include README.zh.md
+include README.es.md
+include CITATION.cff
+include THIRD_PARTY_NOTICES.md
+recursive-include THIRD_PARTY_LICENSES *
+recursive-include slideviewer/assets *
+include docs/images/ATTRIBUTION.md

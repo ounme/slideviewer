@@ -31,3 +31,7 @@ _transfer/
 # OS / editors
 Thumbs.db
 .DS_Store
+
+# Packaging
+*.egg-info/
+
