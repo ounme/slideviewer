@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Build artifacts
+build/
+dist/
+*.spec
+
+# Local test / slide data
+test_data/
+tests/wsis/
+dataset/
+_transfer/
+*.svs
+*.qptiff
+*.cloupe
+
+# Derived annotation caches
+*.annotations.json
+*.annotations.bin
+*.annotations.props.json
+*.vectiles/
+*.combtiles/
+*.pixelclassifier.json
+
+# OS / editors
+Thumbs.db
+.DS_Store
