@@ -37,6 +37,12 @@ Qt, mosaicos vectoriales.
 *Zoom y desplazamiento sobre una whole-slide image con 77 097 anotaciones
 vectoriales de células; al seleccionar un objeto se abre la tarjeta inspectora.*
 
+> Las imágenes de demostración muestran la muestra `INT10` de HEST-1k
+> (MahmoodLab, CC BY-NC-SA 4.0) — atribución y licencia en
+> [docs/images/ATTRIBUTION.md](docs/images/ATTRIBUTION.md). Estos medios son
+> obras derivadas no comerciales y no están cubiertos por la licencia
+> Apache-2.0 del código fuente.
+
 ## Funciones
 
 - **Formatos:** `.svs` (Aperio, JPEG/JPEG2000), `.tif/.tiff` (OME-TIFF,

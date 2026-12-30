@@ -36,6 +36,11 @@ QuPath GeoJSON, OpenSlide alternative, PySide6, Qt, vector tiles.
 *Zooming and panning over a whole-slide image with 77 097 vector cell
 annotations; the object inspector opens on selection.*
 
+> Demo images show HEST-1k sample `INT10` (MahmoodLab, CC BY-NC-SA 4.0) —
+> attribution and license in [docs/images/ATTRIBUTION.md](docs/images/ATTRIBUTION.md).
+> These media are non-commercial derivatives and are not covered by the
+> Apache-2.0 code license.
+
 ## Features
 
 - **Formats:** `.svs` (Aperio, JPEG/JPEG2000), `.tif/.tiff` (OME-TIFF,

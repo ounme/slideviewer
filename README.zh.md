@@ -33,6 +33,10 @@ QuPath/GeoJSON sidecar，并内置 **Pixel Classifier**（按示例训练）工�
 
 *在全切片图像上缩放和平移，显示 77 097 个矢量细胞标注；选中对象时打开属性检查卡片。*
 
+> 演示图片显示的是 HEST-1k 样本 `INT10`（MahmoodLab，CC BY-NC-SA 4.0）；
+> 署名与许可见 [docs/images/ATTRIBUTION.md](docs/images/ATTRIBUTION.md)。
+> 这些媒体文件属于非商业衍生作品，不适用源代码的 Apache-2.0 许可。
+
 ## 功能
 
 - **格式：** `.svs`（Aperio，JPEG/JPEG2000）、`.tif/.tiff`（OME-TIFF、HEST
