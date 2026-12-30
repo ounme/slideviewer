@@ -13,6 +13,8 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QImage, QMouseEvent, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 
+from .i18n import tr
+
 #: Preferred minimap width (px); height follows the slide aspect.
 MINIMAP_W = 200
 #: Margin from the viewport corner.
@@ -111,7 +113,8 @@ class MiniMap(QWidget):
         content = self._content_rect()
         if self._thumb is None or content.isEmpty():
             p.setPen(QColor(150, 150, 155))
-            p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "no slide")
+            p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter,
+                       tr("no slide"))
             p.end()
             return
         p.drawImage(content, self._thumb)

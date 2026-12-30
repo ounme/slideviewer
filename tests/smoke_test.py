@@ -1910,6 +1910,79 @@ def _():
     app.processEvents()
 
 
+@check("i18n: language switch translates UI, persists and restores")
+def _():
+    require_file()
+    from PySide6.QtCore import QSettings
+    from PySide6.QtWidgets import QApplication
+
+    from slideviewer import i18n
+    from slideviewer.mainwindow import MainWindow
+
+    app = QApplication.instance() or QApplication([])
+    st = QSettings()
+    st.remove("ui/language")
+    i18n.set_language("en", persist=False)
+    window = MainWindow()
+    window.show()
+    app.processEvents()
+    try:
+        assert window._open_action.text() == "&Open…"
+        assert window._menubar.actions()[0].text() == "&File"
+        assert window._tool_label.text() == "Select"
+
+        window._set_language("ru")
+        app.processEvents()
+        assert window._open_action.text() == "&Открыть…"
+        assert window._open_action.statusTip() == "Открыть изображение целого слайда"
+        assert window._menubar.actions()[0].text() == "&Файл"
+        assert window._tool_label.text() == "Выбор"
+        assert window._titlebar._btns["close"].toolTip() == "Закрыть"
+        assert window._panel_action.text() == "&Панель вывода"
+        assert window._card_name.placeholderText() == "имя (необязательно)"
+        assert window._card_delete.text() == "Удалить  (Del)"
+        assert st.value("ui/language") == "ru"
+
+        window._show_palette()
+        app.processEvents()
+        assert window._palette._input.placeholderText() == "Введите команду…"
+        window._palette.hide()
+
+        # extension panel + tab title retranslate live
+        mgr = window._extensions
+        ext_id = "slideviewer.pixel-classifier"
+        mgr.set_enabled(ext_id, True)
+        app.processEvents()
+        window._set_language("zh")
+        app.processEvents()
+        ext = next(e for e in mgr.extensions() if e.id == ext_id)
+        assert window._open_action.text() == "打开(&O)…"
+        assert window._tool_label.text() == "选择"
+        assert ext._train_btn.text() == "训练"
+        assert window._ext_tabs.tabText(0) == "像素分类"
+        mgr.set_enabled(ext_id, False)
+        app.processEvents()
+
+        # a new window starts in the persisted language
+        window._set_language("es")
+        app.processEvents()
+        assert window._open_action.text() == "&Abrir…"
+        assert window._tool_label.text() == "Seleccionar"
+        other = MainWindow()
+        try:
+            assert other._open_action.text() == "&Abrir…"
+            assert other._menubar.actions()[0].text() == "&Archivo"
+        finally:
+            other.close()
+            app.processEvents()
+    finally:
+        window._set_language("en")
+        app.processEvents()
+        QSettings().remove("ui/language")
+        window.close()
+        app.processEvents()
+
+
 @check("object workflow: edit fields, sets, delete+undo, move+undo")
 def _():
     require_file()

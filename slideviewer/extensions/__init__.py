@@ -17,6 +17,8 @@ from typing import Callable
 
 from PySide6.QtCore import QObject, QSettings, Signal
 
+from ..i18n import tr
+
 
 class Extension(ABC):
     """Base class of an extension."""
@@ -72,6 +74,9 @@ class ExtensionAPI:
         # same key and leak the first widget.
         self._window.remove_extension_tab(key)
         self._window.add_extension_tab(key, title, widget)
+
+    def set_sidebar_tab_title(self, key: str, title: str) -> None:
+        self._window.set_extension_tab_title(key, title)
 
     def remove_sidebar_tab(self, key: str) -> None:
         self._window.remove_extension_tab(key)
@@ -157,8 +162,17 @@ class ExtensionManager(QObject):
             ext.api = None
             st.setValue(f"{ext_id}/enabled", False)
             self._window.statusBar().showMessage(
-                f"Extension {ext.name} failed: {exc}", 10000)
+                tr("Extension {name} failed: {error}",
+                   name=tr(ext.name), error=exc), 10000)
         self.changed.emit()
+
+    def retranslate(self) -> None:
+        for ext in self._exts.values():
+            if ext.api is not None and hasattr(ext, "retranslate"):
+                try:
+                    ext.retranslate()
+                except RuntimeError:
+                    pass
 
     def activate_enabled(self) -> None:
         for ext in self._exts.values():

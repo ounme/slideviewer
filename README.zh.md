@@ -42,6 +42,7 @@ QuPath/GeoJSON sidecar，并内置 **Pixel Classifier**（按示例训练）工�
 
 ## 功能
 
+- **界面语言：** 英语、俄语、中文和西班牙语 - 可在 **视图 → 语言** 中实时切换（选择保存在 QSettings 中）。
 - **格式：** `.svs`（Aperio，JPEG/JPEG2000）、`.tif/.tiff`（OME-TIFF、HEST
   金字塔 TIFF）、`.qptiff`（多通道荧光）、`.png/.jpg/.bmp`、`.cloupe`
   （10x Loupe 投影，显示为点场景）。

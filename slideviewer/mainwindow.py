@@ -21,8 +21,10 @@ from PySide6.QtWidgets import (
     QToolBar,
 )
 
+from . import i18n
 from .annotations import AnnotationStore
 from .chrome import LoadingStrip, ScaleBar
+from .i18n import tr
 from .cloupe import read_cloupe, store_from_cloupe
 from .icon import app_icon
 from .minimap import MiniMap
@@ -48,6 +50,17 @@ FILE_DIALOG_FILTER = (
 )
 
 
+def file_dialog_filter() -> str:
+    """Translated file-dialog filter (patterns unchanged)."""
+    return (
+        f"{tr('All supported')} (*.svs *.qptiff *.tif *.tiff *.ome.tif "
+        "*.png *.jpg *.jpeg *.bmp *.cloupe);;"
+        f"{tr('Slide files')} (*.svs *.qptiff *.tif *.tiff *.ome.tif "
+        "*.png *.jpg *.jpeg *.bmp);;"
+        f"{tr('Loupe')} (*.cloupe);;{tr('All files')} (*)"
+    )
+
+
 class MainWindow(
     SidebarMixin,
     ObjectCardMixin,
@@ -57,6 +70,7 @@ class MainWindow(
 ):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
+        i18n.load_language()
         # Custom dark window chrome instead of the native (white on Windows
         # light theme) title bar; the menu bar lives inside the title row.
         self.setWindowFlags(
@@ -175,71 +189,86 @@ class MainWindow(
 
     # -- construction ------------------------------------------------------
 
+    def _new_action(self, text: str, tip: str | None = None) -> QAction:
+        """Create a QAction carrying its i18n keys for live retranslation."""
+        act = QAction(tr(text), self)
+        act.setProperty("i18n_text", text)
+        if tip is not None:
+            act.setProperty("i18n_tip", tip)
+            act.setStatusTip(tr(tip))
+        return act
+
+    def _new_menu(self, parent, text: str):
+        menu = parent.addMenu(tr(text))
+        menu.menuAction().setProperty("i18n_text", text)
+        return menu
+
     def _create_actions(self) -> None:
-        self._open_action = QAction("&Open…", self)
+        self._open_action = self._new_action(
+            "&Open…", "Open a whole-slide image")
         self._open_action.setShortcut(QKeySequence.StandardKey.Open)
-        self._open_action.setStatusTip("Open a whole-slide image")
         self._open_action.triggered.connect(self.open_dialog)
 
-        self._open_cloupe_action = QAction("Open Cloupe/&Projection…", self)
-        self._open_cloupe_action.setShortcut(QKeySequence("Ctrl+Shift+O"))
-        self._open_cloupe_action.setStatusTip(
+        self._open_cloupe_action = self._new_action(
+            "Open Cloupe/&Projection…",
             "Open a 10x Loupe (.cloupe) file as a projection scene")
+        self._open_cloupe_action.setShortcut(QKeySequence("Ctrl+Shift+O"))
         self._open_cloupe_action.triggered.connect(self.open_cloupe_dialog)
 
-        self._close_action = QAction("&Close", self)
+        self._close_action = self._new_action(
+            "&Close", "Close the current slide")
         self._close_action.setShortcut(QKeySequence.StandardKey.Close)
-        self._close_action.setStatusTip("Close the current slide")
         self._close_action.triggered.connect(self.close_slide)
 
-        self._quit_action = QAction("E&xit", self)
+        self._quit_action = self._new_action("E&xit")
         self._quit_action.setShortcut(QKeySequence.StandardKey.Quit)
         self._quit_action.triggered.connect(self.close)
 
-        self._zoom_in_action = QAction("Zoom &In", self)
+        self._zoom_in_action = self._new_action("Zoom &In")
         self._zoom_in_action.setShortcut(QKeySequence.StandardKey.ZoomIn)
         self._zoom_in_action.triggered.connect(lambda: self._view.zoom_in())
 
-        self._zoom_out_action = QAction("Zoom &Out", self)
+        self._zoom_out_action = self._new_action("Zoom &Out")
         self._zoom_out_action.setShortcut(QKeySequence.StandardKey.ZoomOut)
         self._zoom_out_action.triggered.connect(lambda: self._view.zoom_out())
 
-        self._fit_action = QAction("Zoom to &Fit", self)
+        self._fit_action = self._new_action(
+            "Zoom to &Fit", "Fit the whole slide in the window")
         self._fit_action.setShortcut(QKeySequence("Ctrl+0"))
-        self._fit_action.setStatusTip("Fit the whole slide in the window")
         self._fit_action.triggered.connect(lambda: self._view.zoom_to_fit())
 
-        self._actual_action = QAction("&100% (Actual Pixels)", self)
+        self._actual_action = self._new_action(
+            "&100% (Actual Pixels)",
+            "One level-0 slide pixel per screen pixel")
         self._actual_action.setShortcut(QKeySequence("Ctrl+1"))
-        self._actual_action.setStatusTip("One level-0 slide pixel per screen pixel")
         self._actual_action.triggered.connect(lambda: self._view.zoom_actual())
 
-        self._annotations_action = QAction("A&nnotations", self)
+        self._annotations_action = self._new_action(
+            "A&nnotations", "Toggle the annotation overlay")
         self._annotations_action.setCheckable(True)
         self._annotations_action.setChecked(True)
         self._annotations_action.setShortcut(QKeySequence("A"))
-        self._annotations_action.setStatusTip("Toggle the annotation overlay")
         # every tab owns its own view: route actions through the ACTIVE one
         # (binding the initial view froze zoom/annotations on the first tab)
         self._annotations_action.toggled.connect(
             lambda on: self._view.set_annotations_visible(on))
 
-        self._ann_next_action = QAction("Next &annotation", self)
+        self._ann_next_action = self._new_action(
+            "Next &annotation",
+            "Center the view on the next annotated object")
         self._ann_next_action.setShortcut(QKeySequence("F3"))
-        self._ann_next_action.setStatusTip("Center the view on the next annotated object")
         self._ann_next_action.triggered.connect(lambda: self._jump_annotation(1))
 
-        self._ann_prev_action = QAction("Pre&vious annotation", self)
+        self._ann_prev_action = self._new_action("Pre&vious annotation")
         self._ann_prev_action.setShortcut(QKeySequence("Shift+F3"))
         self._ann_prev_action.triggered.connect(lambda: self._jump_annotation(-1))
 
         # Overview groups: by default a member row in the group inspector is
         # clicked explicitly ("zoom"); this setting makes a plain click zoom.
-        self._group_auto_zoom_action = QAction(
-            "&Auto-zoom from group list", self)
-        self._group_auto_zoom_action.setCheckable(True)
-        self._group_auto_zoom_action.setStatusTip(
+        self._group_auto_zoom_action = self._new_action(
+            "&Auto-zoom from group list",
             "Clicking a group member zooms to it (otherwise use its zoom link)")
+        self._group_auto_zoom_action.setCheckable(True)
         st = QSettings()
         self._group_auto_zoom_action.setChecked(
             st.value("ui/group_auto_zoom", False, type=bool))
@@ -262,10 +291,9 @@ class MainWindow(
                  "Synthetic tissue factions; individual vectors stay hidden"),
                 ("map+vectors", "Map + &vectors",
                  "Faction map plus the annotation vectors on top")):
-            act = QAction(label, self)
+            act = self._new_action(label, tip)
             act.setCheckable(True)
             act.setData(mode)
-            act.setStatusTip(tip)
             act.setChecked(mode == saved_mode)
             self._overview_mode_group.addAction(act)
             self._overview_actions[mode] = act
@@ -274,108 +302,121 @@ class MainWindow(
         if initial is not None:
             initial.set_overview_mode(saved_mode)
 
-        self._split_action = QAction("S&plit view", self)
+        self._split_action = self._new_action(
+            "S&plit view",
+            "Second synchronized pane — compare slides or two labelings")
         self._split_action.setCheckable(True)
         self._split_action.setShortcut(QKeySequence("Ctrl+2"))
-        self._split_action.setStatusTip(
-            "Second synchronized pane — compare slides or two labelings")
         self._split_action.toggled.connect(self._set_split)
 
-        self._link_action = QAction("&Link pan/zoom", self)
+        self._link_action = self._new_action(
+            "&Link pan/zoom",
+            "Synchronize pan and zoom between the panes")
         self._link_action.setCheckable(True)
         self._link_action.setChecked(True)
-        self._link_action.setStatusTip(
-            "Synchronize pan and zoom between the panes")
         self._link_action.toggled.connect(self._set_linked)
 
-        self._open_pane2_action = QAction("Open in second &pane…", self)
-        self._open_pane2_action.setShortcut(QKeySequence("Ctrl+Shift+P"))
-        self._open_pane2_action.setStatusTip(
+        self._open_pane2_action = self._new_action(
+            "Open in second &pane…",
             "Open another slide in the second pane (independent compare)")
+        self._open_pane2_action.setShortcut(QKeySequence("Ctrl+Shift+P"))
         self._open_pane2_action.setEnabled(False)
         self._open_pane2_action.triggered.connect(self._open_dialog_pane2)
 
-        self._minimap_action = QAction("M&inimap", self)
+        self._minimap_action = self._new_action(
+            "M&inimap", "Overview inset with the visible-area frame")
         self._minimap_action.setCheckable(True)
         self._minimap_action.setChecked(True)
         self._minimap_action.setShortcut(QKeySequence("M"))
-        self._minimap_action.setStatusTip("Overview inset with the visible-area frame")
         self._minimap_action.toggled.connect(self._toggle_minimap)
 
-        self._palette_action = QAction("Command &palette", self)
+        self._palette_action = self._new_action(
+            "Command &palette", "Fuzzy access to every command")
         self._palette_action.setShortcut(QKeySequence("Ctrl+K"))
-        self._palette_action.setStatusTip("Fuzzy access to every command")
         self._palette_action.triggered.connect(self._show_palette)
 
-        self._bnc_action = QAction("Bright&ness / Contrast…", self)
+        self._bnc_action = self._new_action(
+            "Bright&ness / Contrast…", "Display brightness/contrast/gamma")
         self._bnc_action.setShortcut(QKeySequence("Ctrl+Shift+B"))
-        self._bnc_action.setStatusTip("Display brightness/contrast/gamma")
         self._bnc_action.triggered.connect(self._toggle_bnc)
         self._bnc_dialog = None
 
-        self._export_qpgeo_action = QAction("Export annotations (QuPath GeoJSON)…", self)
-        self._export_qpgeo_action.setStatusTip(
+        self._export_qpgeo_action = self._new_action(
+            "Export annotations (QuPath GeoJSON)…",
             "GeoJSON with QuPath-style classification blocks")
         self._export_qpgeo_action.triggered.connect(self._export_qupath_geojson)
 
-        self._import_qpgeo_action = QAction("&Import annotations (GeoJSON)…", self)
-        self._import_qpgeo_action.setStatusTip(
+        self._import_qpgeo_action = self._new_action(
+            "&Import annotations (GeoJSON)…",
             "Import GeoJSON; QuPath classifications become sets")
         self._import_qpgeo_action.triggered.connect(self._import_geojson)
 
-        self._save_ann_action = QAction("&Save annotations", self)
+        self._save_ann_action = self._new_action(
+            "&Save annotations", "Write the sidecar (JSON + binary cache)")
         self._save_ann_action.setShortcut(QKeySequence.StandardKey.Save)
-        self._save_ann_action.setStatusTip("Write the sidecar (JSON + binary cache)")
         self._save_ann_action.setEnabled(False)
         self._save_ann_action.triggered.connect(self._save_annotations)
 
-        self._undo_ann_action = QAction("&Undo annotation", self)
+        self._undo_ann_action = self._new_action(
+            "&Undo annotation", "Remove the last drawn object")
         self._undo_ann_action.setShortcut(QKeySequence.StandardKey.Undo)
-        self._undo_ann_action.setStatusTip("Remove the last drawn object")
         self._undo_ann_action.setEnabled(False)
         self._undo_ann_action.triggered.connect(self._undo_annotation)
+
+        # Interface language (native names; persisted in QSettings).
+        self._language_group = QActionGroup(self)
+        self._language_group.setExclusive(True)
+        self._language_actions: dict[str, QAction] = {}
+        for code, label in i18n.LANGUAGES:
+            act = QAction(label, self)
+            act.setCheckable(True)
+            act.setChecked(code == i18n.language())
+            act.setData(code)
+            self._language_group.addAction(act)
+            self._language_actions[code] = act
+        self._language_group.triggered.connect(self._on_language_selected)
 
         self._edit_group = QActionGroup(self)
         self._edit_group.setExclusive(True)
         # tool letters follow QuPath conventions so scientists feel at home
-        self._tool_select_action = QAction("&Select", self)
+        self._tool_select_action = self._new_action(
+            "&Select", "Navigate and inspect (Esc)")
         self._tool_select_action.setCheckable(True)
         self._tool_select_action.setChecked(True)
         self._tool_select_action.setShortcut(QKeySequence("V"))
-        self._tool_select_action.setStatusTip("Navigate and inspect (Esc)")
         self._tool_group_add(self._tool_select_action, "off")
-        self._tool_move_action = QAction("&Move object", self)
-        self._tool_move_action.setCheckable(True)
-        self._tool_move_action.setShortcut(QKeySequence("T"))
-        self._tool_move_action.setStatusTip(
+        self._tool_move_action = self._new_action(
+            "&Move object",
             "Drag an annotation to move it; drag empty space to pan; "
             "arrow keys nudge the selection")
+        self._tool_move_action.setCheckable(True)
+        self._tool_move_action.setShortcut(QKeySequence("T"))
         self._tool_group_add(self._tool_move_action, "move")
-        self._tool_rect_action = QAction("&Rectangle", self)
+        self._tool_rect_action = self._new_action(
+            "&Rectangle", "Press-drag-release to draw")
         self._tool_rect_action.setCheckable(True)
         self._tool_rect_action.setShortcut(QKeySequence("R"))
-        self._tool_rect_action.setStatusTip("Press-drag-release to draw")
         self._tool_group_add(self._tool_rect_action, "rect")
-        self._tool_ellipse_action = QAction("&Ellipse", self)
+        self._tool_ellipse_action = self._new_action(
+            "&Ellipse", "Press-drag-release to draw")
         self._tool_ellipse_action.setCheckable(True)
         self._tool_ellipse_action.setShortcut(QKeySequence("E"))
-        self._tool_ellipse_action.setStatusTip("Press-drag-release to draw")
         self._tool_group_add(self._tool_ellipse_action, "ellipse")
-        self._tool_line_action = QAction("&Line", self)
+        self._tool_line_action = self._new_action(
+            "&Line", "Press-drag-release to draw")
         self._tool_line_action.setCheckable(True)
         self._tool_line_action.setShortcut(QKeySequence("L"))
-        self._tool_line_action.setStatusTip("Press-drag-release to draw")
         self._tool_group_add(self._tool_line_action, "line")
-        self._tool_polygon_action = QAction("&Polygon", self)
+        self._tool_polygon_action = self._new_action(
+            "&Polygon",
+            "Click vertices, Enter or double-click closes, Esc cancels")
         self._tool_polygon_action.setCheckable(True)
         self._tool_polygon_action.setShortcut(QKeySequence("P"))
-        self._tool_polygon_action.setStatusTip(
-            "Click vertices, Enter or double-click closes, Esc cancels")
         self._tool_group_add(self._tool_polygon_action, "polygon")
-        self._tool_point_action = QAction("P&oint", self)
+        self._tool_point_action = self._new_action(
+            "P&oint", "Click to place a point object")
         self._tool_point_action.setCheckable(True)
         self._tool_point_action.setShortcut(QKeySequence("Y"))
-        self._tool_point_action.setStatusTip("Click to place a point object")
         self._tool_group_add(self._tool_point_action, "point")
 
     def _tool_group_add(self, action: QAction, mode: str) -> None:
@@ -396,7 +437,7 @@ class MainWindow(
         return super().menuBar()
 
     def _create_menus(self) -> None:
-        file_menu = self._menubar.addMenu("&File")
+        file_menu = self._new_menu(self._menubar, "&File")
         file_menu.addAction(self._open_action)
         file_menu.addAction(self._open_cloupe_action)
         file_menu.addAction(self._save_ann_action)
@@ -406,7 +447,7 @@ class MainWindow(
         file_menu.addAction(self._close_action)
         file_menu.addAction(self._quit_action)
 
-        edit_menu = self._menubar.addMenu("&Edit")
+        edit_menu = self._new_menu(self._menubar, "&Edit")
         edit_menu.addAction(self._tool_select_action)
         edit_menu.addAction(self._tool_move_action)
         edit_menu.addAction(self._tool_rect_action)
@@ -419,7 +460,7 @@ class MainWindow(
         edit_menu.addAction(self._save_ann_action)
         edit_menu.addAction(self._bnc_action)
 
-        view_menu = self._menubar.addMenu("&View")
+        view_menu = self._new_menu(self._menubar, "&View")
         # Keep the QMenu reference: looking it up later via
         # menuBar().actions()[2].menu() produced a deleted C++ object on
         # PySide6 6.7 when building the output panel action.
@@ -440,9 +481,80 @@ class MainWindow(
         view_menu.addAction(self._ann_next_action)
         view_menu.addAction(self._ann_prev_action)
         view_menu.addAction(self._group_auto_zoom_action)
-        overview_menu = view_menu.addMenu("&Overview annotations")
+        overview_menu = self._new_menu(view_menu, "&Overview annotations")
         for mode in ("vectors", "map", "map+vectors"):
             overview_menu.addAction(self._overview_actions[mode])
+        view_menu.addSeparator()
+        language_menu = self._new_menu(view_menu, "&Language")
+        for code, _label in i18n.LANGUAGES:
+            language_menu.addAction(self._language_actions[code])
+
+    # -- interface language -------------------------------------------------
+
+    def _on_language_selected(self, action) -> None:
+        code = action.data() if action is not None else "en"
+        self._set_language(code)
+
+    def _set_language(self, code: str) -> None:
+        new = i18n.set_language(code)
+        self._retranslate_ui()
+        action = getattr(self, "_language_actions", {}).get(new)
+        if action is not None and not action.isChecked():
+            action.setChecked(True)
+
+    def _refresh_window_title(self) -> None:
+        doc = self._current()
+        if doc.path is None:
+            self.setWindowTitle("SlideViewer")
+        elif getattr(doc, "projection", False):
+            self.setWindowTitle(
+                f"SlideViewer — {tr('{name} (projection)', name=doc.path.name)}")
+        else:
+            self.setWindowTitle(f"SlideViewer — {doc.path.name}")
+
+    def _retranslate_ui(self) -> None:
+        """Re-apply all interface strings after a language change."""
+        # Actions and menus carry their source keys as dynamic properties.
+        for act in self.findChildren(QAction):
+            key = act.property("i18n_text")
+            if isinstance(key, str) and key:
+                act.setText(tr(key))
+            tip = act.property("i18n_tip")
+            if isinstance(tip, str) and tip:
+                act.setStatusTip(tr(tip))
+        for act in getattr(self, "_language_actions", {}).values():
+            act.setChecked(act.data() == i18n.language())
+
+        # Toolbars / inline labels.
+        self._channel_toolbar.setWindowTitle(tr("Channels"))
+        self._edit_toolbar.setWindowTitle(tr("Annotate"))
+        self._colorby_label.setText(f" {tr('Color by:')} ")
+        self._edit_set_label.setText(f" {tr('Set:')} ")
+        self._refresh_tool_label()
+        self._update_channel_selector()
+        self._update_status()
+        self._refresh_window_title()
+        for i, doc in enumerate(self._docs):
+            if doc.path is not None:
+                text = (tr("{name} (proj)", name=doc.path.name)
+                        if getattr(doc, "projection", False)
+                        else doc.path.name)
+                self._tabs_center.setTabText(i, text)
+
+        # Shared chrome and panels.
+        if getattr(self, "_titlebar", None) is not None:
+            self._titlebar.retranslate()
+        if getattr(self, "_palette", None) is not None:
+            self._palette.retranslate()
+        if getattr(self, "_bnc_dialog", None) is not None:
+            self._bnc_dialog.retranslate()
+        if hasattr(self, "_retranslate_sidebar"):
+            self._retranslate_sidebar()
+        if hasattr(self, "_retranslate_object_card"):
+            self._retranslate_object_card()
+        if getattr(self, "_extensions", None) is not None:
+            self._extensions.retranslate()
+            self._refresh_extensions_tab()
 
     def _set_group_auto_zoom(self, on: bool) -> None:
         QSettings().setValue("ui/group_auto_zoom", bool(on))
@@ -469,13 +581,13 @@ class MainWindow(
         return action.data() if action is not None else "vectors"
 
     def _create_channel_toolbar(self) -> None:
-        self._channel_toolbar = QToolBar("Channels", self)
+        self._channel_toolbar = QToolBar(tr("Channels"), self)
         self._channel_toolbar.setObjectName("channel_toolbar")
         self._channel_combo = QComboBox(self)
         self._channel_combo.setMinimumWidth(180)
         self._channel_combo.currentIndexChanged.connect(self._on_channel_selected)
         self._channel_toolbar.addWidget(self._channel_combo)
-        self._colorby_label = QLabel(" Color by: ", self)
+        self._colorby_label = QLabel(f" {tr('Color by:')} ", self)
         self._colorby_combo = QComboBox(self)
         self._colorby_combo.setMinimumWidth(160)
         self._colorby_combo.currentIndexChanged.connect(self._on_colorby_selected)
@@ -523,7 +635,7 @@ class MainWindow(
         self._zoom_readout.setText(f"{scale * 100:.0f}%")
 
     def _create_edit_toolbar(self) -> None:
-        self._edit_toolbar = QToolBar("Annotate", self)
+        self._edit_toolbar = QToolBar(tr("Annotate"), self)
         self._edit_toolbar.setObjectName("edit_toolbar")
         self._edit_toolbar.addAction(self._tool_select_action)
         self._edit_toolbar.addAction(self._tool_move_action)
@@ -533,7 +645,7 @@ class MainWindow(
         self._edit_toolbar.addAction(self._tool_polygon_action)
         self._edit_toolbar.addAction(self._tool_point_action)
         self._edit_toolbar.addSeparator()
-        self._edit_set_label = QLabel(" Set: ", self)
+        self._edit_set_label = QLabel(f" {tr('Set:')} ", self)
         self._edit_set_combo = QComboBox(self)
         self._edit_set_combo.setMinimumWidth(150)
         self._edit_toolbar.addWidget(self._edit_set_label)
@@ -550,7 +662,7 @@ class MainWindow(
         self._undo_stack: list[tuple] = []
 
     def _create_telemetry_label(self) -> None:
-        self._tool_label = QLabel("Select")
+        self._tool_label = QLabel(tr("Select"))
         self._tool_label.setStyleSheet(
             "color: #cfd4da; background: #2f4a68; padding: 2px 8px;")
         self.statusBar().addPermanentWidget(self._tool_label)
@@ -644,7 +756,7 @@ class MainWindow(
 
     def open_dialog(self) -> None:
         path, _selected_filter = QFileDialog.getOpenFileName(
-            self, "Open slide", "", FILE_DIALOG_FILTER
+            self, tr("Open slide"), "", file_dialog_filter()
         )
         if path:
             self.open_path(path)
@@ -662,12 +774,13 @@ class MainWindow(
         self._pump()
         try:
             if not path.is_file():
-                raise FileNotFoundError(f"File not found: {path}")
+                raise FileNotFoundError(
+                    tr("File not found: {path}", path=path))
             source = open_slide(path)
         except Exception as exc:
             self._strip.end()
             self._show_error(
-                "Could not open slide",
+                tr("Could not open slide"),
                 f"{path}\n\n{type(exc).__name__}: {exc}",
             )
             return False
@@ -678,6 +791,7 @@ class MainWindow(
             doc = self._new_doc()  # open in a fresh tab, keep the old one
         self._source = source
         self._path = path
+        doc.projection = False
 
         self._strip.set_stage("Reading slide")
         self._pump()
@@ -716,12 +830,13 @@ class MainWindow(
         self._tabs_center.setTabToolTip(idx, str(path))
         self._update_tab_visibility()
         self.statusBar().showMessage(str(path), 10000)
-        self.setWindowTitle(f"SlideViewer — {path.name}")
+        self._refresh_window_title()
         return True
 
     def open_cloupe_dialog(self) -> None:
         path, _selected_filter = QFileDialog.getOpenFileName(
-            self, "Open cloupe projection", "", "Loupe files (*.cloupe);;All files (*)"
+            self, tr("Open cloupe projection"), "",
+            f"{tr('Loupe files')} (*.cloupe);;{tr('All files')} (*)"
         )
         if path:
             self.open_cloupe(path)
@@ -739,7 +854,7 @@ class MainWindow(
         except Exception as exc:
             self._strip.end()
             self._show_error(
-                "Could not open cloupe",
+                tr("Could not open cloupe"),
                 f"{path}\n\n{type(exc).__name__}: {exc}",
             )
             return False
@@ -750,6 +865,7 @@ class MainWindow(
             doc = self._new_doc()
         self._source = BlankSource(bx1 - bx0, by1 - by0)
         self._path = path
+        doc.projection = True
 
         self._view.set_source(self._source)
         self._strip.set_stage("Loading annotations")
@@ -778,12 +894,13 @@ class MainWindow(
         n = self._view.annotation_count
         tracks = len(store.sets)
         idx = self._tabs_center.currentIndex()
-        self._tabs_center.setTabText(idx, path.name + " (proj)")
+        self._tabs_center.setTabText(idx, tr("{name} (proj)", name=path.name))
         self._tabs_center.setTabToolTip(idx, str(path))
         self._update_tab_visibility()
         self.statusBar().showMessage(
-            f"{path.name} — {n} cells, {tracks} sets", 10000)
-        self.setWindowTitle(f"SlideViewer — {path.name} (projection)")
+            tr("{name} — {cells} cells, {sets} sets",
+               name=path.name, cells=n, sets=tracks), 10000)
+        self._refresh_window_title()
         return True
 
     def _load_sidecar_annotations(self, path: Path) -> None:
@@ -792,7 +909,8 @@ class MainWindow(
         try:
             store = AnnotationStore.load_sidecar_for(path, pump=self._pump)
         except Exception as exc:  # corrupt sidecar must not break opening
-            self.statusBar().showMessage(f"Annotation sidecar ignored: {exc}", 8000)
+            self.statusBar().showMessage(
+                tr("Annotation sidecar ignored: {error}", error=exc), 8000)
             return
         if store is not None:
             self._view.set_annotations(store)
@@ -841,7 +959,7 @@ class MainWindow(
         source = self._source
         show = source is not None and source.channel_count > 3
         if show and source is not None:
-            combo.addItem("Composite (first 3 channels)", -1)
+            combo.addItem(tr("Composite (first 3 channels)"), -1)
             for i, name in enumerate(source.channel_names):
                 combo.addItem(name, i)
         combo.blockSignals(False)
@@ -867,7 +985,7 @@ class MainWindow(
                 self._scalebar.refresh(self._source.mpp)
             self.statusBar().clearMessage()
         else:
-            self.statusBar().showMessage("Loading slide…")
+            self.statusBar().showMessage(tr("Loading slide…"))
 
     def _on_channel_selected(self, index: int) -> None:
         mode = self._channel_combo.itemData(index)
@@ -896,12 +1014,13 @@ class MainWindow(
     def _jump_annotation(self, step: int) -> None:
         pts = self._view.annotation_points()
         if not pts:
-            self.statusBar().showMessage("No annotations", 3000)
+            self.statusBar().showMessage(tr("No annotations"), 3000)
             return
         self._ann_index = (self._ann_index + step) % len(pts)
         self._view.center_on_annotation(self._ann_index)
         self.statusBar().showMessage(
-            f"annotation {self._ann_index + 1}/{len(pts)}", 3000)
+            tr("annotation {index}/{total}",
+               index=self._ann_index + 1, total=len(pts)), 3000)
 
     # -- split panes / synchronization ---------------------------------------
 
@@ -916,7 +1035,7 @@ class MainWindow(
                 self._split_action.blockSignals(True)
                 self._split_action.setChecked(False)
                 self._split_action.blockSignals(False)
-                self.statusBar().showMessage("Open a slide first", 4000)
+                self.statusBar().showMessage(tr("Open a slide first"), 4000)
                 return
             self._view2 = SlideView(self)
             self._view2.set_overview_mode(self.overview_mode())
@@ -950,7 +1069,8 @@ class MainWindow(
             else:
                 src2 = open_slide(path)
         except Exception as exc:
-            self.statusBar().showMessage(f"Second pane: {exc}", 8000)
+            self.statusBar().showMessage(
+                tr("Second pane: {error}", error=exc), 8000)
             return
         self._source2 = src2
         self._path2 = path
@@ -962,7 +1082,7 @@ class MainWindow(
 
     def _open_dialog_pane2(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
-            self, "Open slide in second pane", "", FILE_DIALOG_FILTER)
+            self, tr("Open slide in second pane"), "", file_dialog_filter())
         if path and self._view2 is not None:
             self._open_pane2_path(Path(path))
 
@@ -972,7 +1092,7 @@ class MainWindow(
         try:
             src2 = open_slide(path)
         except Exception as exc:
-            self._show_error("Could not open slide",
+            self._show_error(tr("Could not open slide"),
                              f"{path}\n\n{type(exc).__name__}: {exc}")
             return
         old_source = self._source2
@@ -1111,27 +1231,33 @@ class MainWindow(
     def _update_status(self) -> None:
         source = self._source
         if source is None:
-            self._dims_label.setText("No slide")
-            self._mpp_label.setText("mpp n/a")
+            self._dims_label.setText(tr("No slide"))
+            self._mpp_label.setText(tr("mpp n/a"))
             self._zoom_label.setText("—")
             self._level_label.setText("—")
             self._ann_label.setText("")
             return
 
         w, h = source.dimensions
-        self._dims_label.setText(f"{w}×{h} px (level 0)")
+        self._dims_label.setText(
+            tr("{w}×{h} px (level 0)", w=w, h=h))
         if source.mpp is not None:
             obj_mag = 10.0 / source.mpp  # 0.5 µm/px ≈ 20x convention
-            self._mpp_label.setText(f"{source.mpp:.4g} µm/px (≈{obj_mag:.0f}×)")
+            self._mpp_label.setText(
+                tr("{mpp} µm/px (≈{mag}×)",
+                   mpp=f"{source.mpp:.4g}", mag=f"{obj_mag:.0f}"))
         else:
-            self._mpp_label.setText("mpp n/a")
-        self._zoom_label.setText(f"zoom {self._view.zoom_percent():.0f}%")
+            self._mpp_label.setText(tr("mpp n/a"))
+        self._zoom_label.setText(
+            tr("zoom {percent}%", percent=f"{self._view.zoom_percent():.0f}"))
         self._level_label.setText(
-            f"level {self._view.current_level + 1}/{source.level_count}"
-            f" · {self._view.render_stats()}"
-        )
+            tr("level {current}/{total} · {stats}",
+               current=self._view.current_level + 1,
+               total=source.level_count,
+               stats=self._view.render_stats()))
         n = self._view.annotation_count
-        self._ann_label.setText(f"annotations: {n}" if n else "")
+        self._ann_label.setText(
+            tr("annotations: {n}", n=n) if n else "")
 
     # -- drag & drop -------------------------------------------------------
 

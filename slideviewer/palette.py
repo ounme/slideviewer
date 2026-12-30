@@ -19,6 +19,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from .i18n import tr
+
 MAX_VISIBLE = 12
 
 
@@ -46,7 +48,7 @@ class CommandPalette(QDialog):
         self._window = window
         self._commands: list[Command] = []
         self._input = QLineEdit(self)
-        self._input.setPlaceholderText("Type a command…")
+        self._input.setPlaceholderText(tr("Type a command…"))
         self._input.setClearButtonEnabled(True)
         self._list = QListWidget(self)
         self._list.setFrameShape(QFrame.Shape.NoFrame)
@@ -92,8 +94,9 @@ class CommandPalette(QDialog):
         view = getattr(win, "view", None)
         if view is not None:
             for track in view.annotation_color_tracks():
-                cmds.append(Command(f"Color by: {track}", "",
-                                    lambda t=track: view.set_annotation_color_key(t)))
+                cmds.append(Command(
+                    tr("Color by: {track}", track=track), "",
+                    lambda t=track: view.set_annotation_color_key(t)))
 
         seen: set[str] = set()
         self._commands = []
@@ -157,7 +160,13 @@ class CommandPalette(QDialog):
             return
         super().keyPressEvent(event)
 
+    def retranslate(self) -> None:
+        self._input.setPlaceholderText(tr("Type a command…"))
+        if self.isVisible():
+            self.rebuild()
+
     def showEvent(self, event) -> None:  # noqa: N802
+        self.retranslate()
         self.rebuild()
         self._input.clear()
         self._refilter()

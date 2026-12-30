@@ -14,6 +14,7 @@ from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPen, QPixma
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QMenuBar, QToolButton, QWidget)
 
 from .icon import app_icon
+from .i18n import tr
 
 
 def _button_icon(kind: str, color: QColor, size: int = 20) -> QIcon:
@@ -121,7 +122,7 @@ class TitleBar(QWidget):
         for key, tip, kind in specs:
             btn = QToolButton(self)
             btn.setObjectName(f"tb_{key}")
-            btn.setToolTip(tip)
+            btn.setToolTip(tr(tip))
             btn.setIcon(_button_icon(kind, neutral, btn_icon_px))
             btn.setIconSize(QSize(btn_icon_px, btn_icon_px))
             btn.setFixedSize(btn_w, height)
@@ -153,11 +154,20 @@ class TitleBar(QWidget):
             self._window.showMaximized()
         self._sync_max()
 
+    def retranslate(self) -> None:
+        tips = {
+            "min": tr("Minimize"),
+            "max": tr("Restore") if self._window.isMaximized() else tr("Maximize"),
+            "close": tr("Close"),
+        }
+        for key, btn in self._btns.items():
+            btn.setToolTip(tips.get(key, ""))
+
     def _sync_max(self) -> None:
         maxed = self._window.isMaximized()
         btn = self._btns.get("max")
         if btn is not None:
-            btn.setToolTip("Restore" if maxed else "Maximize")
+            btn.setToolTip(tr("Restore") if maxed else tr("Maximize"))
             px = int(round(20 * self._scale))
             btn.setIcon(_button_icon("restore" if maxed else "max",
                                      QColor(214, 214, 218), px))

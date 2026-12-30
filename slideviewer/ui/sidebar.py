@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..chrome import LoadingStrip, ScaleBar
+from ..i18n import tr
 from ..minimap import MiniMap
 from ..toolicons import activity_icon
 
@@ -33,7 +34,7 @@ class SidebarMixin:
     """Sidebar/activity-bar/Output panel construction."""
 
     def _create_legend_dock(self) -> None:
-        self._legend_dock = QDockWidget("Annotation sets", self)
+        self._legend_dock = QDockWidget(tr("Annotation sets"), self)
         self._legend_dock.setObjectName("legend_dock")
         self._legend_body = QWidget()
         self._legend_layout = QVBoxLayout(self._legend_body)
@@ -68,24 +69,24 @@ class SidebarMixin:
             "QPlainTextEdit { background: #1e1f23; color: #b7bcc4;"
             " border: none; font-family: Consolas, monospace;"
             " font-size: 11px; }")
-        self._panel_dock = QDockWidget("Panel", self)
+        self._panel_dock = QDockWidget(tr("Panel"), self)
         self._panel_dock.setObjectName("panel_dock")
         self._panel_tabs = QTabWidget()
-        self._panel_tabs.addTab(self._output, "Output")
+        self._panel_tabs.addTab(self._output, tr("Output"))
         self._panel_dock.setWidget(self._panel_tabs)
         self._panel_dock.setVisible(False)
         self._panel_dock.setFeatures(
             QDockWidget.DockWidgetFeature.NoDockWidgetFeatures)
         self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea,
                            self._panel_dock)
-        self._panel_action = QAction("&Output panel", self)
+        self._panel_action = self._new_action("&Output panel")
         self._panel_action.setShortcut(QKeySequence("Ctrl+`"))
         self._panel_action.setCheckable(True)
         self._panel_action.toggled.connect(self._panel_dock.setVisible)
         self._panel_dock.visibilityChanged.connect(
             self._panel_action.setChecked)
         self._view_menu.addAction(self._panel_action)
-        self.log("SlideViewer ready")
+        self.log(tr("SlideViewer ready"))
 
     def log(self, message: str) -> None:
         from PySide6.QtCore import QTime
@@ -97,7 +98,7 @@ class SidebarMixin:
     def _create_project_tab(self) -> None:
         """Project tab: recent slides, double-click to reopen."""
         self._tabs = QTabWidget()
-        self._tabs.addTab(self._legend_dock.widget(), "Sets")
+        self._tabs.addTab(self._legend_dock.widget(), tr("Sets"))
         self._project_list = QListWidget()
         self._project_list.itemDoubleClicked.connect(self._open_recent_item)
         self._create_extensions_tab()
@@ -150,7 +151,7 @@ class SidebarMixin:
         if ext_widget is not None:
             self._activity_pages.addWidget(ext_widget)
 
-        self._activity = QToolBar("Activity", self)
+        self._activity = QToolBar(tr("Activity"), self)
         self._activity.setObjectName("activity_bar")
         self._activity.setOrientation(Qt.Orientation.Vertical)
         self._activity.setMovable(False)
@@ -161,17 +162,19 @@ class SidebarMixin:
         self._activity_group = QActionGroup(self)
         self._activity_group.setExclusive(True)
         self._activity_kinds = ("slides", "annotations", "extensions")
-        for i, (kind, tip) in enumerate(zip(self._activity_kinds,
-                                            ("Slides", "Annotations", "Extensions"))):
-            act = QAction(tip, self)
+        self._activity_actions: list[QAction] = []
+        labels = ("Slides", "Annotations", "Extensions")
+        for i, (kind, tip) in enumerate(zip(self._activity_kinds, labels)):
+            act = self._new_action(tip)
             act.setCheckable(True)
             act.setChecked(i == 0)
             act.setIcon(activity_icon(kind, i == 0))
-            act.setToolTip(tip)
+            act.setToolTip(tr(tip))
             act.toggled.connect(
                 lambda on, idx=i: self._on_activity(idx, on))
             self._activity_group.addAction(act)
             self._activity.addAction(act)
+            self._activity_actions.append(act)
         self._dock_wrap = QSplitter(Qt.Orientation.Horizontal)
         self._dock_wrap.addWidget(self._activity)
         self._dock_wrap.addWidget(self._activity_pages)
@@ -190,12 +193,33 @@ class SidebarMixin:
             kind = self._activity_kinds[i] if i < len(self._activity_kinds) else "extensions"
             act.setIcon(activity_icon(kind, i == index))
 
+    def _retranslate_sidebar(self) -> None:
+        self._panel_dock.setWindowTitle(tr("Panel"))
+        self._panel_tabs.setTabText(0, tr("Output"))
+        self._activity.setWindowTitle(tr("Activity"))
+        for act in getattr(self, "_activity_actions", []):
+            key = act.property("i18n_text")
+            if isinstance(key, str) and key:
+                act.setToolTip(tr(key))
+        if self._tabs.count() > 0:
+            self._tabs.setTabText(0, tr("Sets"))
+        if self._tabs.count() > 1:
+            self._tabs.setTabText(1, tr("Extensions"))
+
     def add_extension_tab(self, key: str, title: str, widget) -> None:
         """Attach a contributed panel below the extension cards."""
         self._extension_tabs[key] = widget
         self._ext_tabs.addTab(widget, title)
         self._ext_tabs.setVisible(True)
         self._ext_tabs.setCurrentWidget(widget)
+
+    def set_extension_tab_title(self, key: str, title: str) -> None:
+        widget = self._extension_tabs.get(key)
+        if widget is None:
+            return
+        idx = self._ext_tabs.indexOf(widget)
+        if idx >= 0:
+            self._ext_tabs.setTabText(idx, title)
 
     def remove_extension_tab(self, key: str) -> None:
         widget = self._extension_tabs.pop(key, None)
@@ -230,7 +254,7 @@ class SidebarMixin:
 
         outer.addWidget(wrap, 1)
         outer.addWidget(self._ext_tabs, 2)
-        self._tabs.addTab(page, "Extensions")
+        self._tabs.addTab(page, tr("Extensions"))
         self._extensions.changed.connect(self._refresh_extensions_tab)
         self._refresh_extensions_tab()
 
@@ -243,13 +267,13 @@ class SidebarMixin:
             row = QWidget()
             h = QHBoxLayout(row)
             h.setContentsMargins(2, 2, 2, 2)
-            text = QLabel(f"<b>{ext.name}</b> <span style='color:#888'>"
+            text = QLabel(f"<b>{tr(ext.name)}</b> <span style='color:#888'>"
                           f"v{ext.version}</span><br>"
-                          f"<span style='color:#9aa0a8'>{ext.description}</span>")
+                          f"<span style='color:#9aa0a8'>{tr(ext.description)}</span>")
             text.setWordWrap(True)
             h.addWidget(text, 1)
             on = self._extensions.is_enabled(ext.id)
-            btn = QPushButton("Disable" if on else "Enable")
+            btn = QPushButton(tr("Disable") if on else tr("Enable"))
             btn.setCheckable(True)
             btn.setChecked(on)
             btn.setFixedWidth(70)

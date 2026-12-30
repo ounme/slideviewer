@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ..i18n import tr
 from ..sources import SlideSource
 from ..viewport import SlideView
 
@@ -31,6 +32,7 @@ class _Doc:
         self.view = view
         self.source: SlideSource | None = None
         self.path: Path | None = None
+        self.projection = False
 
 
 class DocumentsMixin:
@@ -78,7 +80,7 @@ class DocumentsMixin:
         if callable(mode):
             view.set_overview_mode(mode())
         self._docs.append(doc)
-        idx = self._tabs_center.addTab(view, "untitled")
+        idx = self._tabs_center.addTab(view, tr("untitled"))
         self._tabs_center.setCurrentIndex(idx)
         v = view
         v.stateChanged.connect(lambda d=doc: self._doc_dispatch(d, "state"))
@@ -108,6 +110,17 @@ class DocumentsMixin:
         self._update_tab_visibility()
         return doc
 
+    @staticmethod
+    def _tool_label_text(mode: str) -> str:
+        return tr(_TOOL_LABELS.get(mode, "Select"))
+
+    def _refresh_tool_label(self) -> None:
+        label = getattr(self, "_tool_label", None)
+        if label is None:
+            return
+        mode = getattr(getattr(self, "_view", None), "edit_mode", "off")
+        label.setText(self._tool_label_text(mode))
+
     def _doc_dispatch(self, doc, kind: str, *args) -> None:
         if doc is not self._current():
             return
@@ -136,13 +149,13 @@ class DocumentsMixin:
             self._show_annotation_menu(*args)
         elif kind == "editmode":
             self._on_edit_mode_changed(*args)
-            self._tool_label.setText(_TOOL_LABELS.get(args[0], "Select"))
+            self._tool_label.setText(self._tool_label_text(args[0]))
         elif kind == "tileerrors":
             n = int(args[0]) if args else 0
-            msg = (f"{n} tile(s) could not be decoded — showing placeholders"
-                   " (see Output for details)")
+            msg = tr("{n} tile(s) could not be decoded — showing placeholders "
+                     "(see Output for details)", n=n)
             self.statusBar().showMessage(msg, 10000)
-            self.log(f"tile decode errors: {n}")
+            self.log(tr("tile decode errors: {n}", n=n))
 
     def _on_pyramid_progress(self, done: int, total: int) -> None:
         """Status bar feedback while the vector pyramid is being written."""
@@ -150,10 +163,11 @@ class DocumentsMixin:
             return
         if done >= total:
             self.statusBar().showMessage(
-                f"Vector tiles ready: {total}", 5000)
+                tr("Vector tiles ready: {total}", total=total), 5000)
         else:
             self.statusBar().showMessage(
-                f"Rendering vector tiles: {done}/{total}", 2500)
+                tr("Rendering vector tiles: {done}/{total}",
+                   done=done, total=total), 2500)
 
     def _update_tab_visibility(self) -> None:
         any_open = any(d.source is not None for d in self._docs)
@@ -206,10 +220,9 @@ class DocumentsMixin:
             self._on_edit_mode_changed(view.edit_mode)
             if getattr(self, "_tool_label", None) is not None:
                 self._tool_label.setText(
-                    _TOOL_LABELS.get(view.edit_mode, "Select"))
+                    self._tool_label_text(view.edit_mode))
         self._edit_toolbar.setVisible(doc.source is not None)
-        title = f"SlideViewer — {doc.path.name}" if doc.path else "SlideViewer"
-        self.setWindowTitle(title)
+        self._refresh_window_title()
         for hook in self._slide_changed_hooks:
             hook()
 

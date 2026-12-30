@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from ..annotations import (
     geometry_centroid,
 )
+from ..i18n import tr
 
 
 
@@ -52,10 +53,10 @@ class ObjectCardMixin:
         self._card_sub = QLabel()
         self._card_sub.setStyleSheet("color: #999;")
         self._card_name = QLineEdit()
-        self._card_name.setPlaceholderText("name (optional)")
+        self._card_name.setPlaceholderText(tr("name (optional)"))
         self._card_name.textEdited.connect(self._card_name_edited)
         self._card_comment = QLineEdit()
-        self._card_comment.setPlaceholderText("comment…")
+        self._card_comment.setPlaceholderText(tr("comment…"))
         self._card_comment.textEdited.connect(self._card_comment_edited)
         self._card_body = QLabel()
         self._card_body.setTextFormat(Qt.TextFormat.RichText)
@@ -75,7 +76,7 @@ class ObjectCardMixin:
         self._card_sets_layout.setSpacing(1)
         lay.addWidget(self._card_sets)
         lay.addWidget(self._card_body)
-        self._card_delete = QPushButton("Delete  (Del)")
+        self._card_delete = QPushButton(tr("Delete  (Del)"))
         self._card_delete.clicked.connect(self._delete_selected_annotation)
         lay.addWidget(self._card_delete, alignment=Qt.AlignmentFlag.AlignLeft)
         self._info_card.hide()
@@ -87,6 +88,15 @@ class ObjectCardMixin:
     def _set_object_widgets_visible(self, visible: bool) -> None:
         for w in self._object_only_widgets:
             w.setVisible(visible)
+
+    def _retranslate_object_card(self) -> None:
+        self._card_name.setPlaceholderText(tr("name (optional)"))
+        self._card_comment.setPlaceholderText(tr("comment…"))
+        self._card_delete.setText(tr("Delete  (Del)"))
+        if getattr(self, "_selected_obj", None) is not None:
+            self._on_annotation_selected(self._selected_obj)
+        elif getattr(self, "_selected_group", None) is not None:
+            self._on_group_selected(self._selected_group)
 
     @staticmethod
     def _set_description_rows(aset) -> list[str]:
@@ -101,16 +111,19 @@ class ObjectCardMixin:
                 f'<span style="background-color:#3a3a40; border-radius:3px; '
                 f'padding:0 4px;">{name}</span> +{float(l2fc):g}'
                 for name, l2fc in (m[:2] for m in markers[:5]))
-            rows.append(f"<div style='color:#8fd3a8;'>markers: {chips}</div>")
+            rows.append("<div style='color:#8fd3a8;'>"
+                        + tr("markers: {chips}", chips=chips) + "</div>")
         comp = p.get("composition")
         if isinstance(comp, list) and comp:
             parts = " · ".join(f"{name} {float(pct):g}%" for name, pct in (c[:2] for c in comp[:4]))
-            rows.append(f"<div style='color:#bbb;'>cells: {parts}</div>")
+            rows.append("<div style='color:#bbb;'>"
+                        + tr("cells: {parts}", parts=parts) + "</div>")
         stats = []
         if p.get("n_spots"):
-            stats.append(f"{p['n_spots']} spots")
+            stats.append(tr("{n} spots", n=p["n_spots"]))
         if p.get("mean_counts"):
-            stats.append(f"mean counts {float(p['mean_counts']):g}")
+            stats.append(tr("mean counts {value}",
+                            value=f"{float(p['mean_counts']):g}"))
         if stats:
             rows.append(
                 f"<div style='color:#999; font-size:smaller;'>{' · '.join(stats)}</div>")
@@ -139,7 +152,8 @@ class ObjectCardMixin:
                 f' color: rgb({r},{g},{b}); border-radius: 3px;">&#9679;</span> {s.name}</div>'
             )
             rows.extend(self._set_description_rows(s))
-        title = " + ".join(names) if names else (obj.classification_name() or "annotation")
+        title = (" + ".join(names) if names
+                 else (obj.classification_name() or tr("annotation")))
         self._card_title.setText(title)
         # subtitle: id + position (px and µm when available)
         c = geometry_centroid(obj.geometry)
@@ -157,10 +171,12 @@ class ObjectCardMixin:
                     f'<span style="background-color:#3a3a40; border-radius:3px; '
                     f'padding:0 4px;">{g}</span> {float(val):g}'
                     for g, val in (x[:2] for x in v))
-                rows.append(f"<div style='color:#bbb;'>top genes: {chips}</div>")
+                rows.append("<div style='color:#bbb;'>"
+                            + tr("top genes: {chips}", chips=chips) + "</div>")
                 continue
             rows.append(f"<div style='color:#bbb;'>{k}: {v}</div>")
-        self._card_body.setText("".join(rows) or "<i>no details</i>")
+        self._card_body.setText(
+            "".join(rows) or f"<i>{tr('no details')}</i>")
         self._populate_card_fields(obj)
         self._info_card.adjustSize()
         # reposition decides show/hide from the selection and visibility
@@ -179,15 +195,17 @@ class ObjectCardMixin:
         name = ""
         if store is not None and group.set_id in store.sets:
             name = store.sets[group.set_id].name
-        title = f"Group · {group.count} objects"
+        title = tr("Group · {count} objects", count=group.count)
         if name:
-            title = f"Group · {name} · {group.count}"
+            title = tr("Group · {name} · {count}",
+                       name=name, count=group.count)
         self._card_title.setText(title)
         auto = self.group_auto_zoom()
-        hint = ("click a member to zoom in" if auto
-                else 'use the "zoom" link next to a member')
+        hint = (tr("click a member to zoom in") if auto
+                else tr('use the "zoom" link next to a member'))
         self._card_sub.setText(
-            f"overview cluster · {group.count} small objects · {hint}")
+            tr("overview cluster · {count} small objects · {hint}",
+               count=group.count, hint=hint))
         self._card_body.setText(self._group_card_html(group))
         self._info_card.adjustSize()
         self._reposition_info_card()
@@ -203,7 +221,7 @@ class ObjectCardMixin:
             (f'<div><span style="background-color: rgb({c.red()},{c.green()},'
              f'{c.blue()}); color: rgb({c.red()},{c.green()},{c.blue()}); '
              f'border-radius: 3px;">&#9679;</span> '
-             f'<span style="color:#bbb;">members</span></div>')
+             f'<span style="color:#bbb;">{tr("members")}</span></div>')
         ]
         # A cell at the coarsest zoom can hold thousands: show a useful head,
         # the count above already says how many there are in total.
@@ -212,7 +230,7 @@ class ObjectCardMixin:
             obj = entry.obj
             w = entry.rect.width()
             h = entry.rect.height()
-            dim = "point" if max(w, h) <= 0 else f"{w:.1f}×{h:.1f} px"
+            dim = tr("point") if max(w, h) <= 0 else f"{w:.1f}×{h:.1f} px"
             label = escape(str(obj.id))
             if auto:
                 label = (f'<a href="select:{i}" style="color:#eee; '
@@ -225,11 +243,13 @@ class ObjectCardMixin:
                     sets = " · " + escape(" + ".join(names))
             rows.append(
                 f'<div>{label}{sets} · {dim} · {entry.cx:.0f},{entry.cy:.0f} '
-                f'<a href="zoom:{i}" style="color:#8fc7ff;">zoom</a></div>')
+                f'<a href="zoom:{i}" style="color:#8fc7ff;">{tr("zoom")}</a></div>')
         if len(entries) > limit:
             rows.append(
-                f'<div style="color:#888;">… and {len(entries) - limit} more '
-                f'(zoom in and click a smaller cluster)</div>')
+                '<div style="color:#888;">'
+                + tr("… and {count} more (zoom in and click a smaller cluster)",
+                     count=len(entries) - limit)
+                + '</div>')
         return "".join(rows)
 
     def _on_card_link(self, ref: str) -> None:
@@ -318,7 +338,8 @@ class ObjectCardMixin:
         store.remove_object(obj.id)
         self._view._annotations.set_selected(None)
         self._on_annotation_selected(None)
-        self.statusBar().showMessage(f"deleted {obj.id} (Ctrl+Z)", 3000)
+        self.statusBar().showMessage(
+            tr("deleted {id} (Ctrl+Z)", id=obj.id), 3000)
 
     def _reposition_info_card(self) -> None:
         scene_pos = self._view.selected_annotation_scene_pos()
@@ -355,7 +376,8 @@ class ObjectCardMixin:
             s = store.sets.get(sid) if store else None
             if s is not None:
                 names.append(s.name)
-        parts = [" + ".join(names) if names else obj.classification_name() or "object"]
+        parts = [" + ".join(names) if names
+                 else obj.classification_name() or tr("object")]
         props = obj.properties
         extras = [f"{k}={v}" for k, v in props.items()
                   if k not in ("classification", "source") and v is not None][:4]
@@ -367,7 +389,7 @@ class ObjectCardMixin:
 
         store = self._view.annotation_store
         menu = QMenu(self)
-        assign = menu.addMenu("Assign to set")
+        assign = menu.addMenu(tr("Assign to set"))
         if store is not None:
             for sid, aset in store.sets.items():
                 act = assign.addAction(aset.name)
@@ -376,13 +398,13 @@ class ObjectCardMixin:
                 act.triggered.connect(
                     lambda checked, s=sid, o=obj: self._assign_to_set(o, s, checked))
         menu.addSeparator()
-        rename = menu.addAction("Rename…")
-        delete = menu.addAction("Delete")
+        rename = menu.addAction(tr("Rename…"))
+        delete = menu.addAction(tr("Delete"))
         chosen = menu.exec(global_pos.toPoint())
         if chosen is rename:
             current = str(obj.properties.get("name", ""))
             text, ok = QInputDialog.getText(
-                self, "Rename annotation", "Name:", text=current)
+                self, tr("Rename annotation"), tr("Name:"), text=current)
             if ok:
                 obj.properties["name"] = text
                 self._refresh_object(obj)

@@ -45,6 +45,8 @@ zooming, panning and selecting a cell (vectors are pre-decoded at every step).*
 
 ## Features
 
+- **Interface languages:** English, Russian, Chinese and Spanish - switch live
+  in **View → Language** (the choice is saved in QSettings).
 - **Formats:** `.svs` (Aperio, JPEG/JPEG2000), `.tif/.tiff` (OME-TIFF,
   pyramidal HEST TIFF), `.qptiff` (multi-channel fluorescence),
   `.png/.jpg/.bmp`, `.cloupe` (10x Loupe projections as point scenes).

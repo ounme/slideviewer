@@ -47,6 +47,8 @@ zoom, desplazamiento y selección de una célula (vectores precargados en cada p
 
 ## Funciones
 
+- **Idiomas de la interfaz:** inglés, ruso, chino y español: cambie en vivo en
+  **Ver → Idioma** (la elección se guarda en QSettings).
 - **Formatos:** `.svs` (Aperio, JPEG/JPEG2000), `.tif/.tiff` (OME-TIFF,
   TIFF piramidal HEST), `.qptiff` (fluorescencia multicanal), `.png/.jpg/.bmp`,
   `.cloupe` (proyecciones 10x Loupe como escenas de puntos).

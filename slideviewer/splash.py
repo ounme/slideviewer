@@ -18,6 +18,8 @@ from PySide6.QtGui import (QColor, QFont, QGuiApplication, QImage, QLinearGradie
                            QPainter, QPainterPath, QPen, QPixmap, QRadialGradient)
 from PySide6.QtWidgets import QWidget
 
+from .i18n import tr
+
 _W, _H = 900, 520
 _MARGIN = 22
 _MIN_SPLASH_S = 0.95
@@ -348,7 +350,7 @@ class SplashScreen(QWidget):
         f = QFont("Segoe UI", 11)
         p.setFont(f)
         p.drawText(QPointF(x + 2, y + 118),
-                   "Whole-slide imaging studio")
+                   tr("Whole-slide imaging studio"))
 
         # feature pills
         pills = ("SVS / OME-TIFF", "QPTIFF", "CLOUPE", "PIXEL CLASSIFIER")
@@ -385,11 +387,11 @@ class SplashScreen(QWidget):
             p.setPen(QColor(205, 213, 224, int(255 * (1.0 - blend))))
             p.drawText(rect,
                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                       self._prev_status + dots)
+                       tr(self._prev_status) + dots)
         p.setPen(QColor(205, 213, 224, int(255 * blend)))
         p.drawText(rect,
                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                   self._status + dots)
+                   tr(self._status) + dots)
         if self._path is not None:
             # keep long paths from colliding with the lens / edge
             name = self._path.name
@@ -442,4 +444,4 @@ class SplashScreen(QWidget):
         p.drawText(QPointF(70, self.height() - 56), "SLIDEVIEWER  ·  WSI STUDIO")
         p.drawText(QRectF(right - 150, self.height() - 68, 150, 16),
                    Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-                   "STARTING UP")
+                   tr("STARTING UP"))

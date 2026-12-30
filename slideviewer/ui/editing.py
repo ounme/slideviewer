@@ -17,6 +17,7 @@ from ..annotations import (
     AnnotationStore,
     translate_geometry,
 )
+from ..i18n import tr
 
 
 
@@ -65,7 +66,7 @@ class AnnotationEditingMixin:
         if store is not None:
             for sid, s in store.sets.items():
                 combo.addItem(s.name, sid)
-        combo.addItem("<new user set…>", "__new__")
+        combo.addItem(tr("<new user set…>"), "__new__")
         idx = combo.findData(prev) if prev else -1
         if idx >= 0:
             combo.setCurrentIndex(idx)
@@ -82,7 +83,7 @@ class AnnotationEditingMixin:
             n = sum(1 for sid in store.sets if sid.startswith("user:")) + 1
             color = self._USER_COLORS[(n - 1) % len(self._USER_COLORS)]
             sid = f"user:{int(time.time())}_{n}"
-            store.add_set(sid, f"user set {n}", color, alpha=180)
+            store.add_set(sid, tr("user set {n}", n=n), color, alpha=180)
             self._refresh_edit_set_combo()
             idx = self._edit_set_combo.findData(sid)
             if idx >= 0:
@@ -126,7 +127,8 @@ class AnnotationEditingMixin:
         self._view._annotations.set_selected(obj.id)
         self._on_annotation_selected(obj)
         self.statusBar().showMessage(
-            f"annotated {obj.id} → {store.sets[sid].name}", 3000)
+            tr("annotated {id} → {name}", id=obj.id,
+               name=store.sets[sid].name), 3000)
 
     def _on_edit_mode_changed(self, mode: str) -> None:
         action = {"off": self._tool_select_action,
@@ -147,7 +149,8 @@ class AnnotationEditingMixin:
         # edit from another tab used to remove nothing (add/move) or, worse,
         # inject the object into this tab's store (delete).
         if len(top) > 1 and top[1] is not self._view:
-            self.statusBar().showMessage("undo belongs to another tab", 3000)
+            self.statusBar().showMessage(
+                tr("undo belongs to another tab"), 3000)
             return
         store = self._view.annotation_store
         kind, *rest = self._undo_stack.pop()
@@ -157,7 +160,7 @@ class AnnotationEditingMixin:
                 store.remove_object(oid)
             self._view._annotations.set_selected(None)
             self._on_annotation_selected(None)
-            self.statusBar().showMessage(f"removed {oid}", 3000)
+            self.statusBar().showMessage(tr("removed {id}", id=oid), 3000)
         elif kind == "batch":
             _view, new_ids, old = rest
             if store is not None:
@@ -166,12 +169,14 @@ class AnnotationEditingMixin:
             self._view._annotations.set_selected(None)
             self._on_annotation_selected(None)
             self.statusBar().showMessage(
-                f"removed {len(new_ids)} classifier polygons", 3000)
+                tr("removed {count} classifier polygons",
+                   count=len(new_ids)), 3000)
         elif kind == "delete":
             _view, obj = rest
             if store is not None:
                 store.add_object(obj)
-            self.statusBar().showMessage(f"restored {obj.id}", 3000)
+            self.statusBar().showMessage(
+                tr("restored {id}", id=obj.id), 3000)
         elif kind == "move":
             _view, oid, old_geom = rest
             obj = next((o for o in (store.objects if store else [])
@@ -180,7 +185,8 @@ class AnnotationEditingMixin:
                 obj.geometry = old_geom
                 if store is not None:
                     store.touch(obj)
-            self.statusBar().showMessage(f"move of {oid} undone", 3000)
+            self.statusBar().showMessage(
+                tr("move of {id} undone", id=oid), 3000)
         self._undo_ann_action.setEnabled(bool(self._undo_stack))
 
     def _on_annotation_moved(self, obj, dx: float, dy: float) -> None:
@@ -201,7 +207,7 @@ class AnnotationEditingMixin:
         try:
             sidecar = store.save_sidecar_for(self._path)
         except OSError as exc:
-            self._show_error("Could not save annotations", str(exc))
+            self._show_error(tr("Could not save annotations"), str(exc))
             return
         # the sidecar is the pyramid's freshness key: rebuild the vector
         # tiles from the saved data in the background
@@ -211,7 +217,8 @@ class AnnotationEditingMixin:
         elif hasattr(annotations, "refresh_pyramid"):
             annotations.refresh_pyramid()
         self.statusBar().showMessage(
-            f"saved {len(store.objects)} objects → {sidecar.name}", 5000)
+            tr("saved {count} objects → {file}",
+               count=len(store.objects), file=sidecar.name), 5000)
 
     def _toggle_bnc(self) -> None:
         if self._bnc_dialog is None:
@@ -227,11 +234,12 @@ class AnnotationEditingMixin:
     def _export_qupath_geojson(self) -> None:
         store = self._view.annotation_store
         if store is None or not store.objects:
-            self.statusBar().showMessage("No annotations to export", 4000)
+            self.statusBar().showMessage(
+                tr("No annotations to export"), 4000)
             return
         path, _ = QFileDialog.getSaveFileName(
-            self, "Export QuPath GeoJSON", "annotations.geojson",
-            "GeoJSON (*.geojson *.json);;All files (*)")
+            self, tr("Export QuPath GeoJSON"), "annotations.geojson",
+            f"{tr('GeoJSON files')} (*.geojson *.json);;{tr('All files')} (*)")
         if not path:
             return
         import json as _json
@@ -249,19 +257,21 @@ class AnnotationEditingMixin:
             Path(path).write_text(_json.dumps(doc, ensure_ascii=False, indent=1),
                                   encoding="utf-8")
         except OSError as exc:
-            self._show_error("Could not export GeoJSON", str(exc))
+            self._show_error(tr("Could not export GeoJSON"), str(exc))
             return
-        self.statusBar().showMessage(f"exported {len(doc['features'])} objects", 5000)
+        self.statusBar().showMessage(
+            tr("exported {count} objects", count=len(doc["features"])), 5000)
 
     def _import_geojson(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
-            self, "Import GeoJSON", "", "GeoJSON (*.geojson *.json);;All files (*)")
+            self, tr("Import GeoJSON"), "",
+            f"{tr('GeoJSON files')} (*.geojson *.json);;{tr('All files')} (*)")
         if not path:
             return
         try:
             store = AnnotationStore.load(path)
         except Exception as exc:
-            self._show_error("Could not import GeoJSON",
+            self._show_error(tr("Could not import GeoJSON"),
                              f"{path}\n\n{type(exc).__name__}: {exc}")
             return
         self._view.set_annotations(store)
@@ -269,4 +279,5 @@ class AnnotationEditingMixin:
         self._update_legend()
         self._save_ann_action.setEnabled(self._path is not None)
         self.statusBar().showMessage(
-            f"imported {len(store.objects)} objects, {len(store.sets)} sets", 5000)
+            tr("imported {objects} objects, {sets} sets",
+               objects=len(store.objects), sets=len(store.sets)), 5000)

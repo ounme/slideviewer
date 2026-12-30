@@ -11,6 +11,8 @@ from PySide6.QtCore import QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
+from .i18n import tr
+
 #: Strip geometry.
 STRIP_H = 42
 #: Calm clinical blue for the progress line.
@@ -97,7 +99,7 @@ class LoadingStrip(QWidget):
         x = margin + 18
         # stage label in spaced caps
         p.setPen(QPen(_TEXT_DIM))
-        stage = self._stage.upper()
+        stage = tr(self._stage).upper()
         p.drawText(QRectF(x, 0, self.width() * 0.55, self.height() - 3),
                    Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
                    stage)
@@ -194,13 +196,14 @@ class BrightnessContrastDialog(QWidget):
 
     def __init__(self, window) -> None:
         super().__init__(window, Qt.WindowType.Tool)
-        self.setWindowTitle("Brightness / Contrast")
+        self.setWindowTitle(tr("Brightness / Contrast"))
         self._window = window
         from PySide6.QtWidgets import (
             QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout,
         )
         lay = QVBoxLayout(self)
         self._sliders: dict[str, QSlider] = {}
+        self._name_labels: dict[str, QLabel] = {}
         specs = (
             ("Brightness", -100, 100, 0),
             ("Contrast", -100, 100, 0),
@@ -208,7 +211,9 @@ class BrightnessContrastDialog(QWidget):
         )
         for name, lo, hi, default in specs:
             row = QHBoxLayout()
-            row.addWidget(QLabel(f"{name}:"))
+            label = QLabel(f"{tr(name)}:")
+            self._name_labels[name] = label
+            row.addWidget(label)
             slider = QSlider(Qt.Orientation.Horizontal)
             slider.setRange(lo, hi)
             slider.setValue(default)
@@ -216,9 +221,16 @@ class BrightnessContrastDialog(QWidget):
             row.addWidget(slider)
             self._sliders[name] = slider
             lay.addLayout(row)
-        reset = QPushButton("Reset")
+        reset = QPushButton(tr("Reset"))
+        self._reset_btn = reset
         reset.clicked.connect(self._reset)
         lay.addWidget(reset)
+
+    def retranslate(self) -> None:
+        self.setWindowTitle(tr("Brightness / Contrast"))
+        for name, label in self._name_labels.items():
+            label.setText(f"{tr(name)}:")
+        self._reset_btn.setText(tr("Reset"))
 
     def _values(self) -> tuple[float, float, float]:
         b = self._sliders["Brightness"].value() / 100.0

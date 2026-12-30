@@ -48,6 +48,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..annotations import AnnotationObject, douglas_peucker
+from ..i18n import tr
 from . import Extension, ExtensionAPI
 
 # H&E colour deconvolution stain vectors (normalised RGB), as used by
@@ -591,7 +592,8 @@ class _ViewState:
     State is persisted next to the slide so a restart resumes where it was.
     """
 
-    __slots__ = ("view", "overlay", "source", "model", "train_text", "live",
+    __slots__ = ("view", "overlay", "source", "model", "train_text",
+                 "train_kind", "train_args", "live",
                  "level", "levels_filled", "classes", "persist_path",
                  "loaded", "active_class_id", "file_loaded", "legacy_checked",
                  "conn_ready", "conn_destroyed")
@@ -602,6 +604,8 @@ class _ViewState:
         self.source = None
         self.model = None
         self.train_text = "no model yet"
+        self.train_kind = "none"
+        self.train_args: dict = {}
         self.live = False
         self.level = None
         self.levels_filled = False
@@ -649,10 +653,74 @@ class PixelClassifierExtension(Extension):
     def activate(self, api: ExtensionAPI) -> None:
         self.api = api
         self._panel = self._build_panel()
-        api.add_sidebar_tab(self.id, "Pixel clf.", self._panel)
+        api.add_sidebar_tab(self.id, tr("Pixel clf."), self._panel)
         self._slide_hook_off = api.on_slide_changed(self._on_slide_changed)
         self._sync_view(api.view)
-        api.status("Pixel Classifier enabled — add classes, draw samples, Train")
+        api.status(tr("Pixel Classifier enabled — add classes, draw samples, Train"))
+
+    def _set_train_status(self, state, kind: str, **args) -> None:
+        state.train_kind = kind
+        state.train_args = args
+        state.train_text = self._train_text(state)
+
+    def _train_text(self, state) -> str:
+        kind = getattr(state, "train_kind", "none")
+        args = getattr(state, "train_args", {}) or {}
+        if kind == "restored":
+            return tr("restored model · {count} classes",
+                      count=args.get("count", 0))
+        if kind == "need":
+            return tr("need samples for at least 2 classes (counts: {counts})",
+                      counts=args.get("counts"))
+        if kind == "training":
+            return tr("training on {pixels} pixels…",
+                      pixels=args.get("pixels", ""))
+        if kind == "failed":
+            return tr("training failed: {error}",
+                      error=args.get("error", ""))
+        if kind == "classes_changed":
+            return tr("classes changed — retrain")
+        if kind == "classes_changed_training":
+            return tr("classes changed during training — retrain")
+        if kind == "trained":
+            return tr("train acc {acc} · pixels/class {counts}",
+                      acc=args.get("acc", ""), counts=args.get("counts"))
+        return tr("no model yet")
+
+    def retranslate(self) -> None:
+        """Apply the active language to the extension panel and state text."""
+        if self.api is not None:
+            self.api.set_sidebar_tab_title(self.id, tr("Pixel clf."))
+        if self._panel is None:
+            return
+        self._hint_label.setText(tr(
+            "1) Add classes, activate one\n"
+            "2) Draw rectangles on the slide as its samples\n"
+            "3) Train, toggle the live overlay\n"
+            "4) Create annotations from the classification\n"
+            "Classes and the model are saved next to the slide."))
+        self._add_btn.setText(tr("Add class"))
+        self._capture_btn.setText(
+            tr("Capture: on") if self._capture_btn.isChecked()
+            else tr("Capture: off"))
+        self._train_btn.setText(tr("Train"))
+        self._live.setText(tr("Live classification overlay"))
+        self._run_label.setText(tr("Run on:"))
+        for data, key in (("visible", "Visible view"),
+                          ("selected", "Selected annotation"),
+                          ("whole", "Whole level")):
+            idx = self._roi.findData(data)
+            if idx >= 0:
+                self._roi.setItemText(idx, tr(key))
+        self._level_label.setText(tr("Level:"))
+        self._min_label.setText(tr("Min µm²:"))
+        self._create_btn.setText(
+            tr("Create annotations from classification"))
+        for state in self._states.values():
+            state.train_text = self._train_text(state)
+        state = self._current_state() if self.api is not None else None
+        if state is not None:
+            self._train_label.setText(state.train_text)
 
     def deactivate(self) -> None:
         if self.api is None:
@@ -823,8 +891,10 @@ class PixelClassifierExtension(Extension):
         state.live = live
         state.file_loaded = file_loaded
         state.legacy_checked = file_loaded or store is not None
-        state.train_text = (f"restored model · {len(classes)} classes"
-                            if model is not None else "no model yet")
+        if model is not None:
+            self._set_train_status(state, "restored", count=len(classes))
+        else:
+            self._set_train_status(state, "none")
         state.active_class_id = classes[0]["id"] if classes else None
         state.loaded = True
         self._ensure_sets(store, classes)
@@ -854,7 +924,8 @@ class PixelClassifierExtension(Extension):
                 json.dumps(doc, indent=1), encoding="utf-8")
         except OSError as exc:
             self.api.status(
-                f"Pixel Classifier: could not save state ({exc})", 8000)
+                tr("Pixel Classifier: could not save state ({error})",
+                   error=exc), 8000)
 
     # -- view binding ---------------------------------------------------------
     def _sync_view(self, view) -> None:
@@ -883,7 +954,7 @@ class PixelClassifierExtension(Extension):
             # on another image must never classify this one
             state.source = src
             state.model = None
-            state.train_text = "no model yet"
+            self._set_train_status(state, "none")
             state.levels_filled = False
             state.level = None
             state.loaded = False
@@ -970,11 +1041,13 @@ class PixelClassifierExtension(Extension):
         lay = QVBoxLayout(w)
         lay.setContentsMargins(6, 6, 6, 6)
         lay.setSpacing(4)
-        hint = QLabel("1) Add classes, activate one\n"
-                      "2) Draw rectangles on the slide as its samples\n"
-                      "3) Train, toggle the live overlay\n"
-                      "4) Create annotations from the classification\n"
-                      "Classes and the model are saved next to the slide.")
+        hint = QLabel(tr(
+            "1) Add classes, activate one\n"
+            "2) Draw rectangles on the slide as its samples\n"
+            "3) Train, toggle the live overlay\n"
+            "4) Create annotations from the classification\n"
+            "Classes and the model are saved next to the slide."))
+        self._hint_label = hint
         hint.setStyleSheet("color:#9aa0a8;")
         hint.setWordWrap(True)
         lay.addWidget(hint)
@@ -983,49 +1056,54 @@ class PixelClassifierExtension(Extension):
         self._class_list.setMaximumHeight(150)
         lay.addWidget(self._class_list)
         row = QHBoxLayout()
-        add = QPushButton("Add class")
-        add.clicked.connect(lambda: self._add_class(f"class {len(self._classes) + 1}"))
+        add = QPushButton(tr("Add class"))
+        self._add_btn = add
+        add.clicked.connect(
+            lambda: self._add_class(tr("class {n}", n=len(self._classes) + 1)))
         row.addWidget(add)
-        self._capture_btn = QPushButton("Capture: off")
+        self._capture_btn = QPushButton(tr("Capture: off"))
         self._capture_btn.setCheckable(True)
         self._capture_btn.toggled.connect(self._on_capture_toggled)
         row.addWidget(self._capture_btn)
         lay.addLayout(row)
 
-        train = QPushButton("Train")
+        train = QPushButton(tr("Train"))
         train.clicked.connect(self._train)
         self._train_btn = train
         lay.addWidget(train)
-        self._train_label = QLabel("no model yet")
+        self._train_label = QLabel(tr("no model yet"))
         self._train_label.setStyleSheet("color:#9aa0a8;")
         self._train_label.setWordWrap(True)
         lay.addWidget(self._train_label)
 
-        self._live = QCheckBox("Live classification overlay")
+        self._live = QCheckBox(tr("Live classification overlay"))
         self._live.toggled.connect(self._on_live_toggled)
         lay.addWidget(self._live)
 
         row_roi = QHBoxLayout()
-        row_roi.addWidget(QLabel("Run on:"))
+        self._run_label = QLabel(tr("Run on:"))
+        row_roi.addWidget(self._run_label)
         self._roi = QComboBox()
-        self._roi.addItem("Visible view", "visible")
-        self._roi.addItem("Selected annotation", "selected")
-        self._roi.addItem("Whole level", "whole")
+        self._roi.addItem(tr("Visible view"), "visible")
+        self._roi.addItem(tr("Selected annotation"), "selected")
+        self._roi.addItem(tr("Whole level"), "whole")
         row_roi.addWidget(self._roi)
         lay.addLayout(row_roi)
 
         row2 = QHBoxLayout()
-        row2.addWidget(QLabel("Level:"))
+        self._level_label = QLabel(tr("Level:"))
+        row2.addWidget(self._level_label)
         self._level = QComboBox()
         row2.addWidget(self._level)
-        row2.addWidget(QLabel("Min µm²:"))
+        self._min_label = QLabel(tr("Min µm²:"))
+        row2.addWidget(self._min_label)
         self._min_area = QSpinBox()
         self._min_area.setRange(10, 1_000_000)
         self._min_area.setValue(500)
         self._min_area.setSingleStep(100)
         row2.addWidget(self._min_area)
         lay.addLayout(row2)
-        create = QPushButton("Create annotations from classification")
+        create = QPushButton(tr("Create annotations from classification"))
         create.clicked.connect(self._create_annotations)
         self._create_btn = create
         lay.addWidget(create)
@@ -1041,7 +1119,8 @@ class PixelClassifierExtension(Extension):
         return w
 
     def _default_classes(self) -> list[dict]:
-        return [self._new_class("Tissue", 0), self._new_class("Background", 1)]
+        return [self._new_class(tr("Tissue"), 0),
+                self._new_class(tr("Background"), 1)]
 
     @staticmethod
     def _new_class(name: str, idx: int) -> dict:
@@ -1095,7 +1174,7 @@ class PixelClassifierExtension(Extension):
                 # and require a retrain instead.
                 state.model = None
                 state.live = False
-                state.train_text = "classes changed — retrain"
+                self._set_train_status(state, "classes_changed")
                 try:
                     state.overlay.clear_classifier()
                     state.overlay.setVisible(False)
@@ -1169,7 +1248,8 @@ class PixelClassifierExtension(Extension):
                 store.add_set(sid, c["name"], c["color"], alpha=140)
 
     def _on_capture_toggled(self, on: bool) -> None:
-        self._capture_btn.setText("Capture: on" if on else "Capture: off")
+        self._capture_btn.setText(
+            tr("Capture: on") if on else tr("Capture: off"))
         self._set_capture(self._active_class() if on else None)
 
     def _set_capture(self, cls) -> None:
@@ -1187,8 +1267,9 @@ class PixelClassifierExtension(Extension):
             return s
 
         self.api.set_draw_target(_target)
-        self.api.status(f"Draw regions for '{cls['name']}' "
-                        "(rectangle tool works best)")
+        self.api.status(
+            tr("Draw regions for '{name}' (rectangle tool works best)",
+               name=cls["name"]))
 
     # -- training ---------------------------------------------------------------
     def _collect_samples(self):
@@ -1271,19 +1352,20 @@ class PixelClassifierExtension(Extension):
         if self.api is None or state is None or self._training:
             return
         if self.api.source is None:
-            self.api.status("Pixel Classifier: open a slide first", 6000)
+            self.api.status(
+                tr("Pixel Classifier: open a slide first"), 6000)
             return
         X, y, counts = self._collect_samples()
         if X is None or len(np.unique(y)) < 2:
-            state.train_text = ("need samples for at least 2 classes "
-                                f"(counts: {counts})")
+            self._set_train_status(state, "need", counts=counts)
             self._train_label.setText(state.train_text)
-            self.api.status("Pixel Classifier: not enough sample classes", 6000)
+            self.api.status(
+                tr("Pixel Classifier: not enough sample classes"), 6000)
             return
         self._training = True
         self._train_btn.setEnabled(False)
         state.live = bool(self._live.isChecked())
-        state.train_text = f"training on {len(X):,} pixels…"
+        self._set_train_status(state, "training", pixels=f"{len(X):,}")
         self._train_label.setText(state.train_text)
         self._train_token += 1
         self._train_pool.start(_TrainTask(
@@ -1307,13 +1389,14 @@ class PixelClassifierExtension(Extension):
         counts = payload.get("counts")
         error = payload.get("error")
         if model is None:
-            state.train_text = f"training failed: {error}"
+            self._set_train_status(state, "failed", error=error)
         elif model["W"].shape[1] != len(state.classes):
-            state.train_text = "classes changed during training — retrain"
+            self._set_train_status(state, "classes_changed_training")
             model = None
         else:
             state.model = model
-            state.train_text = f"train acc {acc:.0%} · pixels/class {counts}"
+            self._set_train_status(
+                state, "trained", acc=f"{acc:.0%}", counts=counts)
             state.overlay.set_classifier(
                 model, [c["color"] for c in state.classes])
             state.overlay.setVisible(state.live)
@@ -1324,10 +1407,12 @@ class PixelClassifierExtension(Extension):
             self._overlay = state.overlay
             self._train_label.setText(state.train_text)
             if model is not None:
-                self.api.status(
-                    f"Pixel Classifier trained ({acc:.0%} on samples)")
+                self.api.status(tr(
+                    "Pixel Classifier trained ({acc} on samples)",
+                    acc=f"{acc:.0%}"))
             else:
-                self.api.status(f"Pixel Classifier: {state.train_text}", 6000)
+                self.api.status(tr(
+                    "Pixel Classifier: {text}", text=state.train_text), 6000)
 
     def _on_live_toggled(self, on: bool) -> None:
         state = self._current_state()
@@ -1380,15 +1465,17 @@ class PixelClassifierExtension(Extension):
         view = self.api.view
         lvl = self._level.currentData()
         if lvl is None:
-            self.api.status("Pixel Classifier: no pyramid level available", 6000)
+            self.api.status(tr(
+                "Pixel Classifier: no pyramid level available"), 6000)
             return
         classes = list(self._classes)
         model = state.model
         ds = float(src.level_downsamples[lvl])
         mpp = src.mpp or 1.0
         if src.mpp is None:
-            self.api.status("Pixel Classifier: mpp unknown — Min area is "
-                            "interpreted as px²", 6000)
+            self.api.status(tr(
+                "Pixel Classifier: mpp unknown — Min area is "
+                "interpreted as px²"), 6000)
         min_area_px = max(1, int(self._min_area.value() / (ds * ds * mpp * mpp)))
         w, h = src.level_dimensions[lvl]
 
@@ -1405,8 +1492,8 @@ class PixelClassifierExtension(Extension):
         elif mode == "selected":
             entry = view._annotations.selected_entry()
             if entry is None:
-                self.api.status(
-                    "Pixel Classifier: select an annotation first", 6000)
+                self.api.status(tr(
+                    "Pixel Classifier: select an annotation first"), 6000)
                 return
             rect = entry.rect
             x0 = max(0, int(math.floor(rect.left() / ds)))
@@ -1497,7 +1584,8 @@ class PixelClassifierExtension(Extension):
         if self.api is None:
             return
         self.api.window._update_legend()
-        where = {"visible": "visible view", "selected": "selected annotation",
-                 "whole": "whole level"}.get(mode, mode)
-        self.api.status(f"Pixel Classifier: {polys_total} annotation polygons "
-                        f"(level {lvl}, {where})")
+        where = tr({"visible": "visible view", "selected": "selected annotation",
+                    "whole": "whole level"}.get(mode, str(mode)))
+        self.api.status(tr(
+            "Pixel Classifier: {count} annotation polygons (level {level}, {where})",
+            count=polys_total, level=lvl, where=where))

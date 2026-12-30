@@ -37,6 +37,8 @@ slide.
 
 ## Highlights
 
+- **Interface languages:** English, Russian, Chinese and Spanish - switch live
+  in **View → Language**.
 - **Formats:** `.svs`, OME-TIFF/`.tif/.tiff`, `.qptiff`, `.png/.jpg/.bmp`,
   `.cloupe`; readers implemented directly on `tifffile`/`zarr`/`imagecodecs`.
 - **Vector annotations at scale:** geometry is baked once into a persistent

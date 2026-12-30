@@ -16,6 +16,7 @@ if os.environ.get("QT_OPENGL", "").strip().lower() == "angle":
 
 from PySide6.QtWidgets import QApplication
 
+from . import i18n
 from .icon import app_icon
 from .mainwindow import MainWindow
 from .splash import SplashScreen, _MIN_SPLASH_S
@@ -118,6 +119,7 @@ def create_app(argv: list[str]) -> QApplication:
     app.setWindowIcon(app_icon())
     app.setStyle("Fusion")
     app.setStyleSheet(DARK_QSS)
+    i18n.load_language()
     return app
 
 
