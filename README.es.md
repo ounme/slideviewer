@@ -243,6 +243,15 @@ a widgets ocurren en el hilo GUI. Cada petición de mosaico lleva `generation`
 (identidad de portaobjetos/canal) y `epoch` (estado de vista), de modo que los
 resultados obsoletos se descartan antes de crear el pixmap.
 
-## Licencia
+## Licencia y atribución
 
 Apache-2.0, ver [LICENSE](LICENSE).
+
+Apache-2.0 exige conservar los avisos de copyright, `LICENSE` y
+[NOTICE](NOTICE) al redistribuir SlideViewer o trabajos derivados en forma de
+código fuente o binaria. Si usas SlideViewer en investigación, un producto o un
+proyecto público, por favor acredita:
+
+> **SlideViewer** by Nickita Panin (ounme) — https://github.com/ounme/slideviewer
+
+Los metadatos de cita están en [CITATION.cff](CITATION.cff).

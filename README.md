@@ -259,6 +259,15 @@ access happen on the GUI thread. Each tile request carries `generation`
 (slide/channel identity) and `epoch` (view state), so stale results are
 dropped before a pixmap is created.
 
-## License
+## License & attribution
 
 Apache-2.0, see [LICENSE](LICENSE).
+
+Apache-2.0 requires keeping the copyright, `LICENSE` and [NOTICE](NOTICE)
+notices when redistributing SlideViewer or derivative works in source or
+binary form. If you use SlideViewer in research, a product or a public
+project, please credit:
+
+> **SlideViewer** by Nickita Panin (ounme) — https://github.com/ounme/slideviewer
+
+Citation metadata is available in [CITATION.cff](CITATION.cff).

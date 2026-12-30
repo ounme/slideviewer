@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use SlideViewer in research, please cite it."
+title: SlideViewer
+abstract: "Lightweight open-source whole-slide image (WSI) viewer for histology and digital pathology, written in Python + PySide6."
+type: software
+license: Apache-2.0
+version: 0.1.0
+repository-code: "https://github.com/ounme/slideviewer"
+url: "https://github.com/ounme/slideviewer"
+authors:
+  - family-names: Panin
+    given-names: Nickita
+    alias: ounme
+keywords:
+  - whole-slide image
+  - WSI
+  - histology
+  - digital pathology
+  - PySide6
+  - image viewer

@@ -217,6 +217,14 @@ slideviewer/
 每个瓦片请求带有 `generation`（切片/通道标识）和 `epoch`（视图状态），因此
 过期结果在创建 pixmap 前就被丢弃。
 
-## 许可
+## 许可与署名
 
 Apache-2.0，见 [LICENSE](LICENSE)。
+
+Apache-2.0 要求在再分发 SlideViewer 或其衍生作品的源代码或二进制形式时保留
+版权声明、`LICENSE` 和 [NOTICE](NOTICE) 文件。如果您在研究、产品或公开项目中
+使用 SlideViewer，请注明：
+
+> **SlideViewer** by Nickita Panin (ounme) — https://github.com/ounme/slideviewer
+
+引用元数据见 [CITATION.cff](CITATION.cff)。
