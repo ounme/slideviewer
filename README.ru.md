@@ -8,6 +8,7 @@
 ![Qt / PySide6](https://img.shields.io/badge/Qt-PySide6-41cd52)
 ![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
 [![PyPI](https://img.shields.io/pypi/v/slideviewer-wsi.svg)](https://pypi.org/project/slideviewer-wsi/)
+[![GitHub release](https://img.shields.io/github/v/release/ounme/slideviewer.svg)](https://github.com/ounme/slideviewer/releases/latest)
 
 🌐 [English](README.md) | **Русский** | [中文](README.zh.md) | [Español](README.es.md)
 
@@ -82,7 +83,7 @@
 
 ## Установка
 
-Нужен Python 3.10+ (проверено на 3.12). Быстрая установка с PyPI:
+Пользователи Windows могут скачать портативный `SlideViewer.exe` со [страницы релизов GitHub](https://github.com/ounme/slideviewer/releases/latest). Нужен Python 3.10+ (проверено на 3.12). Быстрая установка с PyPI:
 
 ```bash
 pip install slideviewer-wsi

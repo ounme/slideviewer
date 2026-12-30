@@ -10,6 +10,8 @@ It supports SVS (Aperio), OME-TIFF, QPTIFF, pyramidal TIFF, PNG/JPG/BMP and
 
 ## Install
 
+Windows users can download the portable `SlideViewer.exe` from [GitHub Releases](https://github.com/ounme/slideviewer/releases/latest).
+
 ```bash
 pip install slideviewer-wsi
 # or isolated desktop install:

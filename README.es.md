@@ -8,6 +8,7 @@
 ![Qt / PySide6](https://img.shields.io/badge/Qt-PySide6-41cd52)
 ![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
 [![PyPI](https://img.shields.io/pypi/v/slideviewer-wsi.svg)](https://pypi.org/project/slideviewer-wsi/)
+[![GitHub release](https://img.shields.io/github/v/release/ounme/slideviewer.svg)](https://github.com/ounme/slideviewer/releases/latest)
 
 🌐 [English](README.md) | [Русский](README.ru.md) | [中文](README.zh.md) | **Español**
 
@@ -96,7 +97,7 @@ zoom, desplazamiento y selección de una célula (vectores precargados en cada p
 
 ## Instalación
 
-Requiere Python 3.10+ (probado en 3.12). Instalación rápida desde PyPI:
+Los usuarios de Windows pueden descargar el ejecutable portátil `SlideViewer.exe` desde [GitHub Releases](https://github.com/ounme/slideviewer/releases/latest). Requiere Python 3.10+ (probado en 3.12). Instalación rápida desde PyPI:
 
 ```bash
 pip install slideviewer-wsi
