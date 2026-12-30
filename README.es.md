@@ -32,6 +32,11 @@ Qt, mosaicos vectoriales.
 |---|---|
 | ![Pantalla de inicio de SlideViewer](docs/images/splash.png) | ![Interfaz de SlideViewer con anotaciones vectoriales](docs/images/gui.png) |
 
+![SlideViewer — inicio: pantalla de bienvenida, carga y flujo de trabajo GUI](docs/images/demo-startup.gif)
+
+*Inicio completo: pantalla animada → carga → disolución suave en la GUI →
+zoom, desplazamiento y selección de una célula (vectores precargados en cada paso).*
+
 ![Demostración de SlideViewer — zoom y desplazamiento suave sobre una WSI con 77k anotaciones celulares](docs/images/demo.gif)
 
 *Zoom y desplazamiento sobre una whole-slide image con 77 097 anotaciones

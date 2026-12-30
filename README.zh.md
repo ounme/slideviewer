@@ -29,6 +29,11 @@ QuPath/GeoJSON sidecar，并内置 **Pixel Classifier**（按示例训练）工�
 |---|---|
 | ![SlideViewer 启动画面](docs/images/splash.png) | ![SlideViewer 界面与全切片标注](docs/images/gui.png) |
 
+![SlideViewer 启动：启动画面、加载与 GUI 工作流程](docs/images/demo-startup.gif)
+
+*完整启动：动态启动画面 → 加载 → 平滑过渡到 GUI → 缩放、平移并选择细胞
+（每一步矢量标注均已预加载）。*
+
 ![SlideViewer 演示 — 在全切片图像上平滑缩放和平移（77k 个细胞标注）](docs/images/demo.gif)
 
 *在全切片图像上缩放和平移，显示 77 097 个矢量细胞标注；选中对象时打开属性检查卡片。*

@@ -31,6 +31,11 @@ QuPath GeoJSON, OpenSlide alternative, PySide6, Qt, vector tiles.
 |---|---|
 | ![SlideViewer startup splash](docs/images/splash.png) | ![SlideViewer GUI with whole-slide annotations](docs/images/gui.png) |
 
+![SlideViewer startup splash, loading and GUI workflow](docs/images/demo-startup.gif)
+
+*Full startup: animated splash → loading → smooth dissolve into the GUI →
+zooming, panning and selecting a cell (vectors are pre-decoded at every step).*
+
 ![SlideViewer demo — smooth zoom and pan over a WSI with 77k cell annotations](docs/images/demo.gif)
 
 *Zooming and panning over a whole-slide image with 77 097 vector cell
