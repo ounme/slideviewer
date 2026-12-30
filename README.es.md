@@ -10,7 +10,7 @@
 [![PyPI](https://img.shields.io/pypi/v/slideviewer-wsi.svg)](https://pypi.org/project/slideviewer-wsi/)
 [![GitHub release](https://img.shields.io/github/v/release/ounme/slideviewer.svg)](https://github.com/ounme/slideviewer/releases/latest)
 
-🌐 [English](README.md) | [Русский](README.ru.md) | [中文](README.zh.md) | **Español**
+🌐 [English](README.md) | [Русский](README.ru.md) | [中文](README.zh.md) | **Español** | [Deutsch](README.de.md) | [Français](README.fr.md) | [Português](README.pt.md) | [日本語](README.ja.md)
 
 **SlideViewer es un visor ligero de código abierto de imágenes de portaobjetos
 completos (WSI) para histología y patología digital, escrito en Python + PySide6.**

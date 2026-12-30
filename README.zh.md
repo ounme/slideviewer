@@ -10,7 +10,7 @@
 [![PyPI](https://img.shields.io/pypi/v/slideviewer-wsi.svg)](https://pypi.org/project/slideviewer-wsi/)
 [![GitHub release](https://img.shields.io/github/v/release/ounme/slideviewer.svg)](https://github.com/ounme/slideviewer/releases/latest)
 
-🌐 [English](README.md) | [Русский](README.ru.md) | **中文** | [Español](README.es.md)
+🌐 [English](README.md) | [Русский](README.ru.md) | **中文** | [Español](README.es.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [Português](README.pt.md) | [日本語](README.ja.md)
 
 **SlideViewer 是一个轻量级开源全切片图像（WSI）查看器，面向组织学与数字病理，
 使用 Python + PySide6 编写。**
