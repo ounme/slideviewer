@@ -26,6 +26,17 @@ Qt, mosaicos vectoriales.
 
 ---
 
+## Demostración
+
+| Pantalla de inicio | Interfaz de SlideViewer |
+|---|---|
+| ![Pantalla de inicio de SlideViewer](docs/images/splash.png) | ![Interfaz de SlideViewer con anotaciones vectoriales](docs/images/gui.png) |
+
+![Demostración de SlideViewer — zoom y desplazamiento suave sobre una WSI con 77k anotaciones celulares](docs/images/demo.gif)
+
+*Zoom y desplazamiento sobre una whole-slide image con 77 097 anotaciones
+vectoriales de células; al seleccionar un objeto se abre la tarjeta inspectora.*
+
 ## Funciones
 
 - **Formatos:** `.svs` (Aperio, JPEG/JPEG2000), `.tif/.tiff` (OME-TIFF,

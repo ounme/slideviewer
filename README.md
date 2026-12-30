@@ -25,6 +25,17 @@ QuPath GeoJSON, OpenSlide alternative, PySide6, Qt, vector tiles.
 
 ---
 
+## Demo
+
+| Startup splash | SlideViewer GUI |
+|---|---|
+| ![SlideViewer startup splash](docs/images/splash.png) | ![SlideViewer GUI with whole-slide annotations](docs/images/gui.png) |
+
+![SlideViewer demo — smooth zoom and pan over a WSI with 77k cell annotations](docs/images/demo.gif)
+
+*Zooming and panning over a whole-slide image with 77 097 vector cell
+annotations; the object inspector opens on selection.*
+
 ## Features
 
 - **Formats:** `.svs` (Aperio, JPEG/JPEG2000), `.tif/.tiff` (OME-TIFF,

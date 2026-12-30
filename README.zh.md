@@ -23,6 +23,16 @@ QuPath/GeoJSON sidecar，并内置 **Pixel Classifier**（按示例训练）工�
 
 ---
 
+## 演示
+
+| 启动画面 | SlideViewer 界面 |
+|---|---|
+| ![SlideViewer 启动画面](docs/images/splash.png) | ![SlideViewer 界面与全切片标注](docs/images/gui.png) |
+
+![SlideViewer 演示 — 在全切片图像上平滑缩放和平移（77k 个细胞标注）](docs/images/demo.gif)
+
+*在全切片图像上缩放和平移，显示 77 097 个矢量细胞标注；选中对象时打开属性检查卡片。*
+
 ## 功能
 
 - **格式：** `.svs`（Aperio，JPEG/JPEG2000）、`.tif/.tiff`（OME-TIFF、HEST
