@@ -7,6 +7,7 @@
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Qt / PySide6](https://img.shields.io/badge/Qt-PySide6-41cd52)
 ![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
+[![PyPI](https://img.shields.io/pypi/v/slideviewer-wsi.svg)](https://pypi.org/project/slideviewer-wsi/)
 
 🌐 **English** | [Русский](README.ru.md) | [中文](README.zh.md) | [Español](README.es.md)
 
@@ -110,7 +111,16 @@ zooming, panning and selecting a cell (vectors are pre-decoded at every step).*
 
 ## Installation
 
-Requires Python 3.10+ (tested on 3.12).
+Requires Python 3.10+ (tested on 3.12). Quick install from PyPI:
+
+```bash
+pip install slideviewer-wsi
+# or isolated desktop install:
+pipx install slideviewer-wsi
+slideviewer [slide]
+```
+
+From source:
 
 ```powershell
 python -m venv venv

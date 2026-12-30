@@ -11,9 +11,10 @@ It supports SVS (Aperio), OME-TIFF, QPTIFF, pyramidal TIFF, PNG/JPG/BMP and
 ## Install
 
 ```bash
-pip install slideviewer
+pip install slideviewer-wsi
 # or isolated desktop install:
-pipx install slideviewer
+pipx install slideviewer-wsi
+slideviewer /path/to/slide.svs
 ```
 
 Dependencies include PySide6 (Qt 6), numpy, tifffile, zarr, imagecodecs,

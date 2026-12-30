@@ -7,6 +7,7 @@
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Qt / PySide6](https://img.shields.io/badge/Qt-PySide6-41cd52)
 ![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
+[![PyPI](https://img.shields.io/pypi/v/slideviewer-wsi.svg)](https://pypi.org/project/slideviewer-wsi/)
 
 🌐 [English](README.md) | **Русский** | [中文](README.zh.md) | [Español](README.es.md)
 
@@ -81,7 +82,16 @@
 
 ## Установка
 
-Нужен Python 3.10+ (проверено на 3.12).
+Нужен Python 3.10+ (проверено на 3.12). Быстрая установка с PyPI:
+
+```bash
+pip install slideviewer-wsi
+# или изолированно:
+pipx install slideviewer-wsi
+slideviewer [slide]
+```
+
+Из исходников:
 
 ```powershell
 python -m venv venv

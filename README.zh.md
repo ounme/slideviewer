@@ -7,6 +7,7 @@
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Qt / PySide6](https://img.shields.io/badge/Qt-PySide6-41cd52)
 ![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
+[![PyPI](https://img.shields.io/pypi/v/slideviewer-wsi.svg)](https://pypi.org/project/slideviewer-wsi/)
 
 🌐 [English](README.md) | [Русский](README.ru.md) | **中文** | [Español](README.es.md)
 
@@ -76,7 +77,16 @@ QuPath/GeoJSON sidecar，并内置 **Pixel Classifier**（按示例训练）工�
 
 ## 安装
 
-需要 Python 3.10+（已在 3.12 测试）。
+需要 Python 3.10+（已在 3.12 测试）。从 PyPI 快速安装：
+
+```bash
+pip install slideviewer-wsi
+# 或隔离安装：
+pipx install slideviewer-wsi
+slideviewer [slide]
+```
+
+从源码安装：
 
 ```powershell
 python -m venv venv
