@@ -255,3 +255,5 @@ proyecto público, por favor acredita:
 > **SlideViewer** by Nickita Panin (ounme) — https://github.com/ounme/slideviewer
 
 Los metadatos de cita están en [CITATION.cff](CITATION.cff).
+
+Los componentes de terceros y sus licencias se listan en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -91,6 +91,12 @@ try {
         }
         $oldNew = Join-Path $distDir "SlideViewer-new.exe"
         if (Test-Path $oldNew) { Remove-Item $oldNew -Force -ErrorAction SilentlyContinue }
+        # Ship third-party notices/licenses next to the portable exe.
+        $licDest = Join-Path $distDir "licenses"
+        if (Test-Path $licDest) { Remove-Item $licDest -Recurse -Force }
+        New-Item -ItemType Directory -Path $licDest | Out-Null
+        Copy-Item (Join-Path $root "LICENSE"), (Join-Path $root "NOTICE"), (Join-Path $root "THIRD_PARTY_NOTICES.md") $licDest
+        Copy-Item (Join-Path $root "THIRD_PARTY_LICENSES") $licDest -Recurse
         Write-Host ("Built {0} ({1:N1} MB)" -f $exe, ((Get-Item $exe).Length / 1MB))
     }
     else {
@@ -103,6 +109,11 @@ try {
             Remove-Item $destDir -Recurse -Force
         }
         Move-Item $builtDir $destDir
+        # Ship third-party notices/licenses inside the onedir distribution.
+        $licDest = Join-Path $destDir "licenses"
+        New-Item -ItemType Directory -Path $licDest -Force | Out-Null
+        Copy-Item (Join-Path $root "LICENSE"), (Join-Path $root "NOTICE"), (Join-Path $root "THIRD_PARTY_NOTICES.md") $licDest
+        Copy-Item (Join-Path $root "THIRD_PARTY_LICENSES") $licDest -Recurse
         $exe = Join-Path $destDir "SlideViewer.exe"
         $bytes = (Get-ChildItem $destDir -Recurse -File |
             Measure-Object Length -Sum).Sum

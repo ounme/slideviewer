@@ -271,3 +271,5 @@ project, please credit:
 > **SlideViewer** by Nickita Panin (ounme) — https://github.com/ounme/slideviewer
 
 Citation metadata is available in [CITATION.cff](CITATION.cff).
+
+Third-party components and their licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

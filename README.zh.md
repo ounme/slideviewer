@@ -228,3 +228,5 @@ Apache-2.0 要求在再分发 SlideViewer 或其衍生作品的源代码或二�
 > **SlideViewer** by Nickita Panin (ounme) — https://github.com/ounme/slideviewer
 
 引用元数据见 [CITATION.cff](CITATION.cff)。
+
+第三方组件及其许可证见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

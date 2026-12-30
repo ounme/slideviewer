@@ -242,3 +242,5 @@ Apache-2.0 требует сохранять уведомления об авт�
 > **SlideViewer** by Nickita Panin (ounme) — https://github.com/ounme/slideviewer
 
 Метаданные для цитирования — в [CITATION.cff](CITATION.cff).
+
+Сторонние компоненты и их лицензии перечислены в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

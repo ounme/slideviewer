@@ -1,0 +1,7 @@
+PySide6 / Shiboken6 / Qt 6 libraries
+Copyright (C) The Qt Company Ltd. and Qt contributors.
+License: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+This project uses the LGPL-3.0-only option; the libraries are dynamically
+linked in the frozen distribution. Source code: https://code.qt.io/cgit/pyside/pyside-setup.git/ , https://code.qt.io/cgit/qt/
+Compliance: replace the bundled Qt/PySide6 DLLs with compatible versions or use the
+application from source / your own build to relink against a modified Qt.
