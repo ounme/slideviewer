@@ -401,6 +401,35 @@ def _():
     window.close()
     app.processEvents()
 
+    # Regression: startup (splash) opens the slide while the main window is
+    # still hidden.  The warmup fit used the pre-layout viewport (~0.1%) and
+    # the window stayed microscopic after show.  It must fit the real size.
+    from PySide6.QtCore import QSettings
+    _st = QSettings()
+    _st.beginGroup("viewstate")
+    _st.remove(str(TEST_FILE.resolve()))
+    _st.endGroup()
+    hidden = MainWindow()
+    hidden.resize(1000, 700)
+    hidden._show_error = lambda title, msg: (_ for _ in ()).throw(AssertionError(msg))
+    try:
+        assert hidden.open_path(str(TEST_FILE)) is True
+        hidden.show()
+        app.processEvents()
+        deadline = time.time() + 10.0
+        while time.time() < deadline:
+            app.processEvents()
+            hidden.view.flush_pending_loads()
+            hidden.view.apply_pending()
+            if hidden.view.is_ready and hidden.view.zoom_percent() > 10.0:
+                break
+            time.sleep(0.005)
+        assert hidden.view.zoom_percent() > 10.0, (
+            f"hidden-open fit stayed microscopic: {hidden.view.zoom_percent():.2f}%")
+    finally:
+        hidden.close()
+        app.processEvents()
+
 
 # --------------------------------------------------------------------------
 # (d) rendering performance regressions

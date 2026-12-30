@@ -168,13 +168,21 @@ def main(argv: list[str] | None = None) -> int:
     # an opaque splash.
     window.show()
     app.processEvents()
-    # Let the newly shown window paint its first complete frame (and finish
-    # its OpenGL viewport kick) behind the still-opaque splash: starting the
-    # fade on the very first event-loop turn exposed a not-yet-painted window
-    # and showed a brief flicker through the dissolving splash.
+    # Let the newly shown window finish its first fit/decoded frame (and its
+    # OpenGL viewport kick) behind the still-opaque splash: starting the fade
+    # too early exposed a not-yet-painted window and showed a flicker (and a
+    # slide opened while hidden could still be at its pre-layout fit scale).
     settle_until = time.perf_counter() + 0.16
-    while time.perf_counter() < settle_until:
+    view = getattr(window, "view", None)
+    max_settle = time.perf_counter() + 1.2
+    while True:
         app.processEvents()
+        now = time.perf_counter()
+        if now >= settle_until and (not slide or view is None
+                                    or view.is_ready):
+            break
+        if now >= max_settle:
+            break
         time.sleep(0.008)
     splash.start_fade_out()
     app.processEvents()

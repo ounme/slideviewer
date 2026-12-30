@@ -660,6 +660,12 @@ class SlideView(QGraphicsView):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self._scene = QGraphicsScene(self)
+        # The scene has only 3-4 huge items (slide, annotation layer, draft);
+        # a BSP index brings nothing and could keep a stale bounds entry for
+        # the annotation item when the store is populated before the window
+        # is first shown (startup splash path) — the overlay then never
+        # repainted after zooming.
+        self._scene.setItemIndexMethod(QGraphicsScene.ItemIndexMethod.NoIndex)
         self.setScene(self._scene)
         self._item = SlideItem(self)
         self._scene.addItem(self._item)
@@ -1165,12 +1171,13 @@ class SlideView(QGraphicsView):
             # no resize follows when a slide is opened before the window is
             # laid out: fit again for the size the view really has.  The
             # automatic fit is then DONE — a scrollbar appearing during the
-            # user's first zoom must not re-fit on top of it.  (A viewport
-            # too small to fit stays unfitted, so the first real resize
-            # still runs ``zoom_to_fit``.)
+            # user's first zoom must not re-fit on top of it.  While the
+            # window is still hidden (startup splash), leave the fit marked
+            # pending so the first real resize/show refits immediately.
             if self._warmup_fit_size != (width, height):
                 self._apply_fit_direct()
-            self._initial_fit_done = True
+            if self.isVisible():
+                self._initial_fit_done = True
         missing = self._visible_missing_keys()
         failed_missing = 0
         if missing:
@@ -1892,19 +1899,33 @@ class SlideView(QGraphicsView):
         self._schedule_load()
         self.viewChanged.emit()
 
+    def _fit_if_needed(self) -> None:
+        """Apply the first fit once the view really has its on-screen size.
+
+        A slide opened before the main window is shown (startup splash path)
+        used to fit against the hidden viewport (~0.1%), mark the fit as done
+        and stay microscopic after the window appeared.
+        """
+        if not self.isVisible():
+            return
+        width, height = self.viewport().width(), self.viewport().height()
+        if not (self._ready and not self._fit_locked
+                and width > 200 and height > 200):
+            return
+        pw, ph = self._warmup_fit_size
+        if not self._initial_fit_done or pw < 200 or ph < 200:
+            self._initial_fit_done = True
+            self._apply_fit_direct()
+
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        # the opening fit may have run against a pre-layout (tiny) viewport:
-        # re-fit once at the first real size, unless the user already zoomed
-        if (self._ready and not self._initial_fit_done
-                and self.viewport().width() > 200 and self.viewport().height() > 200):
-            self._initial_fit_done = True
-            self.zoom_to_fit()
+        self._fit_if_needed()
         self._schedule_load()
         self.viewChanged.emit()
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
+        self._fit_if_needed()
         if self._gl_kicked:
             return
         self._gl_kicked = True
