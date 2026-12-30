@@ -1,5 +1,28 @@
 # SlideViewer
 
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
+![Qt / PySide6](https://img.shields.io/badge/Qt-PySide6-41cd52)
+![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
+
+**SlideViewer — lightweight open-source whole-slide image (WSI) viewer for
+histology and digital pathology, written in Python + PySide6.**
+
+Looking for a **Python histology viewer**, **whole-slide image viewer in
+Python**, **SVS / OME-TIFF / QPTIFF viewer**, or an **OpenSlide-free /
+QuPath-style alternative** for browsing and annotating pathology slides?
+SlideViewer reads pyramidal slides with its own native readers (no OpenSlide),
+renders hundreds of thousands of cell annotations as pre-baked image tiles,
+supports QuPath/GeoJSON sidecars and includes a built-in **Pixel Classifier**
+train-by-example tool. Works on Windows and Linux; can be packaged as a single
+portable `.exe`.
+
+**Keywords:** Python WSI viewer, whole-slide imaging, histology viewer,
+histopathology, digital pathology, pathology image viewer, bioimage viewer,
+microscopy, Aperio SVS, OME-TIFF, HEST, QPTIFF, 10x Genomics Loupe / cloupe,
+QuPath GeoJSON, OpenSlide alternative, PySide6, Qt, vector tiles.
+
+---
+
 Лёгкий просмотрщик whole-slide изображений (WSI) для гистологии на Python +
 PySide6. Читает пирамидные слайды собственными ридерами (без OpenSlide),
 показывает миллионы клеток как интерактивный слой разметки и готовит
