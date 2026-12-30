@@ -1,5 +1,9 @@
 # SlideViewer
 
+<p align="center">
+  <img src="docs/images/splash.png" alt="SlideViewer startup splash" width="760">
+</p>
+
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Qt / PySide6](https://img.shields.io/badge/Qt-PySide6-41cd52)
 ![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
@@ -28,19 +32,10 @@ Qt, mosaicos vectoriales.
 
 ## Demostración
 
-| Pantalla de inicio | Interfaz de SlideViewer |
-|---|---|
-| ![Pantalla de inicio de SlideViewer](docs/images/splash.png) | ![Interfaz de SlideViewer con anotaciones vectoriales](docs/images/gui.png) |
-
 ![SlideViewer — inicio: pantalla de bienvenida, carga y flujo de trabajo GUI](docs/images/demo-startup.gif)
 
 *Inicio completo: pantalla animada → carga → disolución suave en la GUI →
 zoom, desplazamiento y selección de una célula (vectores precargados en cada paso).*
-
-![Demostración de SlideViewer — zoom y desplazamiento suave sobre una WSI con 77k anotaciones celulares](docs/images/demo.gif)
-
-*Zoom y desplazamiento sobre una whole-slide image con 77 097 anotaciones
-vectoriales de células; al seleccionar un objeto se abre la tarjeta inspectora.*
 
 > Las imágenes de demostración muestran la muestra `INT10` de HEST-1k
 > (MahmoodLab, CC BY-NC-SA 4.0) — atribución y licencia en

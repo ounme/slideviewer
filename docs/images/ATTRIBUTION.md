@@ -1,7 +1,7 @@
 # Demo media attribution
 
-The screenshots and animation in this directory (`splash.png`, `gui.png`,
-`demo.gif`) show SlideViewer displaying sample **INT10** from **HEST-1k**:
+The screenshots and animation in this directory (`splash.png`, `social-preview.png`, `gui.png`,
+`demo-startup.gif`) show SlideViewer displaying sample **INT10** from **HEST-1k**:
 
 - Dataset: **HEST-1k** (MahmoodLab) — https://huggingface.co/datasets/MahmoodLab/hest
 - License: **CC BY-NC-SA 4.0** — https://creativecommons.org/licenses/by-nc-sa/4.0/

@@ -1,5 +1,9 @@
 # SlideViewer
 
+<p align="center">
+  <img src="docs/images/splash.png" alt="SlideViewer startup splash" width="760">
+</p>
+
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Qt / PySide6](https://img.shields.io/badge/Qt-PySide6-41cd52)
 ![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
@@ -27,19 +31,10 @@ QuPath GeoJSON, OpenSlide alternative, PySide6, Qt, vector tiles.
 
 ## Demo
 
-| Startup splash | SlideViewer GUI |
-|---|---|
-| ![SlideViewer startup splash](docs/images/splash.png) | ![SlideViewer GUI with whole-slide annotations](docs/images/gui.png) |
-
 ![SlideViewer startup splash, loading and GUI workflow](docs/images/demo-startup.gif)
 
 *Full startup: animated splash → loading → smooth dissolve into the GUI →
 zooming, panning and selecting a cell (vectors are pre-decoded at every step).*
-
-![SlideViewer demo — smooth zoom and pan over a WSI with 77k cell annotations](docs/images/demo.gif)
-
-*Zooming and panning over a whole-slide image with 77 097 vector cell
-annotations; the object inspector opens on selection.*
 
 > Demo images show HEST-1k sample `INT10` (MahmoodLab, CC BY-NC-SA 4.0) —
 > attribution and license in [docs/images/ATTRIBUTION.md](docs/images/ATTRIBUTION.md).

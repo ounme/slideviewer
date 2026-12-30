@@ -1,5 +1,9 @@
 # SlideViewer
 
+<p align="center">
+  <img src="docs/images/splash.png" alt="SlideViewer startup splash" width="760">
+</p>
+
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Qt / PySide6](https://img.shields.io/badge/Qt-PySide6-41cd52)
 ![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
@@ -15,20 +19,11 @@
 
 ## Демонстрация
 
-| Стартовая заставка | Интерфейс SlideViewer |
-|---|---|
-| ![Стартовая заставка SlideViewer](docs/images/splash.png) | ![Интерфейс SlideViewer с векторными аннотациями](docs/images/gui.png) |
-
 ![SlideViewer — запуск: заставка, загрузка и работа с GUI](docs/images/demo-startup.gif)
 
 *Полный запуск: анимированная заставка → загрузка → плавное растворение в
 интерфейс → зум, панорамирование и выбор клетки (векторы предзагружены на
 каждом шаге).*
-
-![Демонстрация SlideViewer — плавный зум и панорамирование WSI с 77 тыс. клеточных аннотаций](docs/images/demo.gif)
-
-*Зум и панорамирование whole-slide изображения с 77 097 векторными
-аннотациями клеток; при выборе объекта открывается карточка-инспектор.*
 
 > На демо-изображениях — сэмпл `INT10` из HEST-1k (MahmoodLab, CC BY-NC-SA 4.0);
 > атрибуция и лицензия — в [docs/images/ATTRIBUTION.md](docs/images/ATTRIBUTION.md).
