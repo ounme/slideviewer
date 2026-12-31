@@ -90,7 +90,11 @@ try {
             Write-Warning "SlideViewer.exe is in use; new build saved as $exe"
         }
         $oldNew = Join-Path $distDir "SlideViewer-new.exe"
-        if (Test-Path $oldNew) { Remove-Item $oldNew -Force -ErrorAction SilentlyContinue }
+        # Only clear a previous fallback when the normal copy succeeded; when
+        # SlideViewer.exe is in use, $exe is that new build and must be kept.
+        if ($exe -ne $oldNew -and (Test-Path $oldNew)) {
+            Remove-Item $oldNew -Force -ErrorAction SilentlyContinue
+        }
         # Ship third-party notices/licenses next to the portable exe.
         $licDest = Join-Path $distDir "licenses"
         if (Test-Path $licDest) { Remove-Item $licDest -Recurse -Force }

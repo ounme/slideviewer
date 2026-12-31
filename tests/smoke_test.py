@@ -3727,13 +3727,34 @@ def _():
 
 
 def main() -> int:
-    for name, fn in _checks:
-        try:
-            fn()
-        except Exception:
-            _results.append((name, False, traceback.format_exc()))
-        else:
-            _results.append((name, True, ""))
+    import shutil
+    import tempfile
+
+    from PySide6.QtCore import QCoreApplication, QSettings
+    from PySide6.QtWidgets import QApplication
+
+    # Same isolation as tests/conftest.py: a throw-away INI store cleared
+    # before every check, so the standalone runner never inherits saved zoom,
+    # recent files or extension state from an earlier check or a real run.
+    QApplication.instance() or QApplication([])
+    QCoreApplication.setOrganizationName("SlideViewerTest")
+    QCoreApplication.setApplicationName("smoke")
+    QSettings.setDefaultFormat(QSettings.Format.IniFormat)
+    settings_dir = tempfile.mkdtemp(prefix="slideviewer_qsettings_")
+    QSettings.setPath(QSettings.Format.IniFormat,
+                     QSettings.Scope.UserScope, settings_dir)
+    try:
+        for name, fn in _checks:
+            QSettings().clear()
+            try:
+                fn()
+            except Exception:
+                _results.append((name, False, traceback.format_exc()))
+            else:
+                _results.append((name, True, ""))
+    finally:
+        QSettings().clear()
+        shutil.rmtree(settings_dir, ignore_errors=True)
 
     for name, ok, detail in _results:
         status = "PASS" if ok else "FAIL"
