@@ -82,7 +82,8 @@ class VectorTilePyramid:
                  tile_px: int = TILE_PX,
                  tile_size: int = TILE_SIZE,
                  style: str = "",
-                 kind: str = "vectiles") -> None:
+                 kind: str = "vectiles",
+                 base_style: str | None = None) -> None:
         self.slide_path = Path(slide_path)
         self.kind = str(kind)
         self._suffix = ".vectiles" if self.kind == "vectiles" else f".{self.kind}"
@@ -92,6 +93,10 @@ class VectorTilePyramid:
         self.tile_px = int(tile_px)
         self.tile_size = int(tile_size)
         self.style = str(style)
+        # The canonical style keeps the historical root layout
+        # (<slide>.vectiles/L0/...); additional colour tracks/styles are cached
+        # side by side under styles/<hash>/ so switching back needs no rebuild.
+        self._base_style = self.style if base_style is None else str(base_style)
         self.root = self._choose_root()
         self._manifest = self._read_manifest()
         self._digest_cache: tuple | None = None
@@ -101,6 +106,12 @@ class VectorTilePyramid:
 
     def _choose_root(self) -> Path:
         beside = Path(str(self.slide_path) + self._suffix)
+        non_default = self.style != self._base_style
+        style_dir = ""
+        if non_default:
+            style_dir = hashlib.sha1(
+                self.style.encode("utf-8")).hexdigest()[:16]
+            beside = beside / "styles" / style_dir
         try:
             beside.mkdir(parents=True, exist_ok=True)
             probe = beside / ".write-test"
@@ -113,8 +124,10 @@ class VectorTilePyramid:
             QStandardPaths.StandardLocation.CacheLocation)
         if not cache:
             cache = str(Path(os.environ.get("TEMP", ".")) / "SlideViewer")
-        digest = hashlib.sha1(
-            f"{self.kind}:{self.slide_path}".encode("utf-8")).hexdigest()[:16]
+        key = f"{self.kind}:{self.slide_path}"
+        if non_default:
+            key += f":{self.style}"
+        digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:16]
         fallback = Path(cache) / self.kind / f"{digest}{self._suffix}"
         fallback.mkdir(parents=True, exist_ok=True)
         return fallback

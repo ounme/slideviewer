@@ -2259,6 +2259,13 @@ def _():
     after = ext._collect_samples()[2][0]
     assert after >= before + 1, "point sample ignored by training"
 
+    # point patch size option: 5x5 adds 25 pixels instead of 9
+    mid = ext._collect_samples()[2][0]
+    ext._point_size.setCurrentIndex(ext._point_size.findData(5))
+    window._on_annotation_drawn({"type": "Point", "coordinates": [610.0, 610.0]})
+    after5 = ext._collect_samples()[2][0]
+    assert after5 >= mid + 25, f"5x5 point patch ignored: {mid} -> {after5}"
+
     # class names are editable and propagate to the sample set
     first_id = ext._classes[0]["id"]
     ext._class_list.item(0).setText("■ Tissue sample")
@@ -2344,6 +2351,18 @@ def _():
                                origin=(100.0, 200.0))
     assert min(p[0] for p in shifted[0]) >= 100.0
     assert min(p[1] for p in shifted[0]) >= 200.0
+
+    # deleting a class removes its pc:/cls: sets and annotation objects
+    ext._class_list.setCurrentRow(0)
+    ext._delete_class(confirm=False)
+    assert len(ext._classes) == 1, "class was not deleted"
+    assert f"pc:{first_id}" not in store.sets and f"cls:{first_id}" not in store.sets
+    assert not any(f"pc:{first_id}" in o.sets or f"cls:{first_id}" in o.sets
+                   for o in store.objects), "deleted class left objects/sets behind"
+    # the last remaining class is protected
+    ext._class_list.setCurrentRow(0)
+    ext._delete_class(confirm=False)
+    assert len(ext._classes) == 1, "last class should not be deleted"
 
     # disable: contributions removed, state cleared
     mgr.set_enabled("slideviewer.pixel-classifier", False)
@@ -3010,6 +3029,91 @@ def _():
     changed = VectorTilePyramid(slide, dims, dss)
     assert changed.adopt() is False, "changed annotations kept a stale cache"
     assert not changed.has_tile(0, 1, 1)
+
+
+@check("roadmap: style cache, contour holes, plain-image mip levels")
+def _():
+    import shutil
+    import tempfile
+    from pathlib import Path
+
+    import numpy as np
+    from PIL import Image
+    from PySide6.QtGui import QImage
+    from PySide6.QtWidgets import QApplication
+
+    from slideviewer.annotations import AnnotationObject, AnnotationStore
+    from slideviewer.extensions.pixel_classifier import (
+        mask_to_polygons, mask_to_regions)
+    from slideviewer.overlay import _shape_from_geom
+    from slideviewer.sources import PlainImageSource, open_slide
+    from slideviewer.vectortiles import VectorTilePyramid
+
+    QApplication.instance() or QApplication([])
+    tmp = Path(tempfile.mkdtemp(prefix="sv_road_"))
+    try:
+        # non-default colour tracks/styles live in separate cache dirs
+        slide = tmp / "s.tif"
+        slide.write_bytes(b"x")
+        store = AnnotationStore()
+        store.add_set("t", "track", (200, 80, 80))
+        store.add_object(AnnotationObject(
+            id="a", geometry={"type": "Point", "coordinates": [10.0, 10.0]},
+            sets=["t"]))
+        store.save_sidecar_for(slide)
+        dims = [(2048, 2048), (1024, 1024), (512, 512)]
+        dss = [1.0, 2.0, 4.0]
+        base = VectorTilePyramid(slide, dims, dss)
+        assert base.adopt() is False
+        tile = QImage(520, 520, QImage.Format.Format_ARGB32)
+        tile.fill(0x80FF0000)
+        base.save_tile(0, 1, 1, tile)
+        base.mark_level_done(0)
+        styled = VectorTilePyramid(slide, dims, dss,
+                                   style="track A", base_style="")
+        assert styled.root != base.root
+        assert base.root in styled.root.parents
+        assert styled.adopt() is False
+        styled.save_tile(0, 1, 1, tile)
+        styled.mark_level_done(0)
+        again = VectorTilePyramid(slide, dims, dss,
+                                  style="track A", base_style="")
+        assert again.adopt() is True and again.has_tile(0, 1, 1)
+        base2 = VectorTilePyramid(slide, dims, dss)
+        assert base2.adopt() is True and base2.has_tile(0, 1, 1), \
+            "style-specific cache wiped the default style"
+
+        # contour holes: a donut keeps its interior ring in mask_to_regions
+        mask = np.zeros((80, 80), dtype=bool)
+        mask[10:70, 10:70] = True
+        mask[30:50, 30:50] = False
+        regions = mask_to_regions(mask, ds=1.0, min_area_px=50)
+        assert len(regions) == 1 and len(regions[0][1]) == 1, regions
+        outer, holes = regions[0]
+        assert mask_to_polygons(mask, ds=1.0, min_area_px=50) == [outer]
+        geom = {"type": "Polygon", "coordinates": [outer, holes[0]]}
+        shape = _shape_from_geom(geom)
+        assert isinstance(shape, list) and len(shape) == 2, \
+            "overlay shape lost the hole ring"
+
+        # plain images expose a virtual mip chain (one-level raster)
+        png = tmp / "img.png"
+        arr = np.zeros((1024, 1024, 3), dtype=np.uint8)
+        arr[:512, :, 0] = 220
+        arr[512:, :, 1] = 180
+        Image.fromarray(arr).save(png)
+        src = open_slide(png)
+        try:
+            assert isinstance(src, PlainImageSource)
+            assert src.level_count >= 3, src.level_count
+            coarse = src.read_region((0.0, 0.0), src.level_count - 1, (256, 256))
+            assert coarse.shape == (256, 256, 4) and coarse[..., 3].max() == 255
+            mid = src.read_region((512.0, 512.0), 1, (128, 128))
+            assert mid.shape == (128, 128, 4) and mid[..., 3].max() == 255
+        finally:
+            src.close()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 # --------------------------------------------------------------------------

@@ -526,6 +526,31 @@ def _shape_from_geom_supported(geom: dict | None) -> bool:
     return False
 
 
+def _polygon_signed_area(poly: QPolygonF) -> float:
+    n = poly.count()
+    area = 0.0
+    for i in range(n):
+        p = poly[i]
+        q = poly[(i + 1) % n]
+        area += p.x() * q.y() - q.x() * p.y()
+    return area * 0.5
+
+
+def _oriented_rings(poly) -> list:
+    """QPolygonF rings of one GeoJSON polygon, holes winding opposite outer."""
+    rings = [QPolygonF([QPointF(float(x), float(y)) for x, y in ring])
+             for ring in (poly or []) if ring]
+    if len(rings) <= 1:
+        return rings
+    outer_area = _polygon_signed_area(rings[0])
+    out = [rings[0]]
+    for hole in rings[1:]:
+        if _polygon_signed_area(hole) * outer_area > 0:
+            hole = QPolygonF(list(reversed(hole)))
+        out.append(hole)
+    return out
+
+
 def _shape_from_geom(geom: dict):
     gtype = geom.get("type")
     coords = geom.get("coordinates")
@@ -534,12 +559,15 @@ def _shape_from_geom(geom: dict):
     if gtype == "LineString" and coords:
         return QPolygonF([QPointF(float(x), float(y)) for x, y in coords])
     if gtype == "Polygon" and coords and coords[0]:
-        return QPolygonF([QPointF(float(x), float(y)) for x, y in coords[0]])
+        rings = _oriented_rings(coords)
+        if not rings:
+            return None
+        return rings[0] if len(rings) == 1 else rings
     if gtype == "MultiPolygon" and coords:
-        return [
-            QPolygonF([QPointF(float(x), float(y)) for x, y in poly[0]])
-            for poly in coords if poly
-        ]
+        parts = []
+        for poly in coords:
+            parts.extend(_oriented_rings(poly))
+        return parts
     return None
 
 
@@ -2768,7 +2796,7 @@ class AnnotationItem(QGraphicsItem):
         try:
             pyr = VectorTilePyramid(
                 slide, source.level_dimensions, source.level_downsamples,
-                style=self._color_key or "")
+                style=self._color_key or "", base_style="")
             style = self._color_key or ""
             if (defer_style and pyr.cached_style() not in (None, style)
                     and pyr.matches_except_style()):
@@ -2801,8 +2829,9 @@ class AnnotationItem(QGraphicsItem):
         bc = getattr(view, "_bc", (0.0, 0.0, 1.0))
         return tuple(round(float(v), 6) for v in bc) == (0.0, 0.0, 1.0)
 
-    def _combined_style_key(self) -> str:
-        return (f"{self._color_key or ''}|ch=-1|bc=0,0,1"
+    def _combined_style_key(self, color_key: str | None = None) -> str:
+        color = (self._color_key or "") if color_key is None else color_key
+        return (f"{color}|ch=-1|bc=0,0,1"
                 f"|v={COMBINED_VERSION}")
 
     def _reload_combined(self, pyr: VectorTilePyramid | None) -> None:
@@ -2827,7 +2856,9 @@ class AnnotationItem(QGraphicsItem):
             combined = VectorTilePyramid(
                 slide, source.level_dimensions, source.level_downsamples,
                 tile_px=256, tile_size=256,
-                style=self._combined_style_key(), kind="combtiles")
+                style=self._combined_style_key(),
+                kind="combtiles",
+                base_style=self._combined_style_key(""))
             combined.adopt()
         except (OSError, ValueError, TypeError, KeyError):
             return

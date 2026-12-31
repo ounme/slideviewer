@@ -330,6 +330,14 @@ _RU = {
     "Min µm²:": "Мин. мкм²:",
     "Create annotations from classification":
         "Создать аннотации по классификации",
+    "Point patch:": "Патч точки:",
+    "Delete class": "Удалить класс",
+    "Delete class '{name}' and its sample/result annotations?":
+        "Удалить класс «{name}» и его образцы/результаты аннотаций?",
+    "Pixel Classifier: keep at least one class":
+        "Пиксельный классификатор: оставьте хотя бы один класс",
+    "Pixel Classifier: deleted class '{name}'":
+        "Пиксельный классификатор: класс «{name}» удалён",
     "restored model · {count} classes": "модель восстановлена · классов: {count}",
     "classes changed — retrain": "классы изменились — переобучите",
     "Draw regions for '{name}' (rectangle tool works best)":
@@ -597,6 +605,14 @@ _ZH = {
     "Level:": "级别：",
     "Min µm²:": "最小 µm²：",
     "Create annotations from classification": "根据分类创建标注",
+    "Point patch:": "点采样块：",
+    "Delete class": "删除类别",
+    "Delete class '{name}' and its sample/result annotations?":
+        "删除类别“{name}”及其样本/结果标注？",
+    "Pixel Classifier: keep at least one class":
+        "像素分类器：至少保留一个类别",
+    "Pixel Classifier: deleted class '{name}'":
+        "像素分类器：已删除类别“{name}”",
     "restored model · {count} classes": "已恢复模型 · {count} 个类别",
     "classes changed — retrain": "类别已更改 — 请重新训练",
     "Draw regions for '{name}' (rectangle tool works best)":
@@ -868,6 +884,14 @@ _ES = {
     "Min µm²:": "Mín. µm²:",
     "Create annotations from classification":
         "Crear anotaciones a partir de la clasificación",
+    "Point patch:": "Bloque de punto:",
+    "Delete class": "Eliminar clase",
+    "Delete class '{name}' and its sample/result annotations?":
+        "¿Eliminar la clase «{name}» y sus anotaciones de muestra/resultado?",
+    "Pixel Classifier: keep at least one class":
+        "Clasificador de píxeles: conserve al menos una clase",
+    "Pixel Classifier: deleted class '{name}'":
+        "Clasificador de píxeles: clase «{name}» eliminada",
     "restored model · {count} classes": "modelo restaurado · {count} clases",
     "classes changed — retrain": "las clases cambiaron: vuelva a entrenar",
     "Draw regions for '{name}' (rectangle tool works best)":

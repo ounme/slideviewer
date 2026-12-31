@@ -542,6 +542,19 @@ class PlainImageSource(SlideSource):
         self._path = str(path)
         with Image.open(self._path) as im:
             self._size = (int(im.width), int(im.height))
+        # Virtual mip chain: single-level rasters (PNG/JPG/BMP) no longer make
+        # the overview request thousands of full-resolution tiles.  Levels are
+        # generated on the fly by resizing the requested region.
+        levels = [self._size]
+        w, h = self._size
+        while max(w, h) > 256:
+            w = max(1, (w + 1) // 2)
+            h = max(1, (h + 1) // 2)
+            if (w, h) == levels[-1]:
+                break
+            levels.append((w, h))
+        self._levels = levels
+        self._downsamples = [float(1 << i) for i in range(len(levels))]
         self._local = threading.local()
         self._images: list = []
         self._images_lock = threading.Lock()
@@ -552,15 +565,15 @@ class PlainImageSource(SlideSource):
 
     @property
     def level_count(self) -> int:
-        return 1
+        return len(self._levels)
 
     @property
     def level_dimensions(self):
-        return [self._size]
+        return list(self._levels)
 
     @property
     def level_downsamples(self):
-        return [1.0]
+        return list(self._downsamples)
 
     @property
     def mpp(self) -> float | None:
@@ -593,19 +606,31 @@ class PlainImageSource(SlideSource):
         channel_mode: int = -1,
         reduction: int = 0,
     ) -> np.ndarray:
+        from PIL import Image
+
         w_req, h_req = max(1, int(size[0])), max(1, int(size[1]))
+        lvl = int(min(max(int(level), 0), len(self._levels) - 1))
+        ds = int(self._downsamples[lvl])
         x0, y0 = int(location[0]), int(location[1])
+        img_w, img_h = self._size
         out = np.zeros((h_req, w_req, 4), dtype=np.uint8)
-        xs, ys = max(x0, 0), max(y0, 0)
-        xe, ye = min(x0 + w_req, self._size[0]), min(y0 + h_req, self._size[1])
-        cw, ch = xe - xs, ye - ys
-        if cw <= 0 or ch <= 0:
+        # Output pixels whose level-0 footprint intersects the image.
+        ix0 = max(0, (-x0 + ds - 1) // ds) if x0 < 0 else 0
+        iy0 = max(0, (-y0 + ds - 1) // ds) if y0 < 0 else 0
+        ix1 = min(w_req, (img_w - x0 + ds - 1) // ds) if x0 < img_w else 0
+        iy1 = min(h_req, (img_h - y0 + ds - 1) // ds) if y0 < img_h else 0
+        if ix1 <= ix0 or iy1 <= iy0:
             return out
-        crop = self._image().crop((xs, ys, xe, ye)).convert("RGB")
+        sx0, sy0 = x0 + ix0 * ds, y0 + iy0 * ds
+        sx1 = min(img_w, x0 + ix1 * ds)
+        sy1 = min(img_h, y0 + iy1 * ds)
+        crop = self._image().crop((sx0, sy0, sx1, sy1)).convert("RGB")
+        target = (ix1 - ix0, iy1 - iy0)
+        if lvl > 0 or crop.size != target:
+            crop = crop.resize(target, Image.Resampling.BILINEAR)
         arr = np.asarray(crop, dtype=np.uint8)
-        ox, oy = xs - x0, ys - y0
-        out[oy : oy + ch, ox : ox + cw, :3] = arr
-        out[oy : oy + ch, ox : ox + cw, 3] = 255
+        out[iy0:iy1, ix0:ix1, :3] = arr
+        out[iy0:iy1, ix0:ix1, 3] = 255
         mode = int(channel_mode)
         if mode >= 0:
             plane = min(mode, 2)

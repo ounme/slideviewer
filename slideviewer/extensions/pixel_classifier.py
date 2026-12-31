@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMessageBox,
     QProgressBar,
     QPushButton,
     QSpinBox,
@@ -255,14 +256,73 @@ def trace_boundary(mask: np.ndarray) -> list[tuple[int, int]]:
     return boundary
 
 
-def mask_to_polygons(mask: np.ndarray, ds: float, min_area_px: int,
-                     max_polys: int = 1000,
-                     origin: tuple[float, float] = (0.0, 0.0)
-                     ) -> list[list[tuple[float, float]]]:
-    """Connected components of a bool level-mask -> scene-px polygons.
+def _ring_from_trace(trace, x0: int, y0: int, ds: float,
+                     origin: tuple[float, float]):
+    """Trace pixels relative to (x0, y0) -> simplified, closed scene ring."""
+    if len(trace) < 3:
+        return None
+    if len(trace) > 4000:  # pre-decimate very long raster boundaries
+        stride = len(trace) // 4000 + 1
+        trace = trace[::stride]
+    ox, oy = origin
+    ring = [[float((x0 + x) * ds) + ox, float((y0 + y) * ds) + oy]
+            for y, x in trace]
+    ring = douglas_peucker(ring, eps=max(ds, 1.0))
+    if len(ring) < 3:
+        return None
+    ring.append(ring[0])
+    return ring
 
-    ``origin`` is the scene-pixel offset of the mask's top-left corner, so a
-    mask read from a sub-region (ROI) still produces whole-slide coordinates.
+
+def _ring_area(ring) -> float:
+    """Signed shoelace area (used to keep hole winding opposite to outer)."""
+    area = 0.0
+    for i in range(len(ring) - 1):
+        x0, y0 = ring[i]
+        x1, y1 = ring[i + 1]
+        area += x0 * y1 - x1 * y0
+    return area * 0.5
+
+
+def _hole_rings(comp: np.ndarray, x0: int, y0: int, ds: float,
+                min_area_px: int, origin: tuple[float, float]) -> list:
+    """Interior background components of one foreground component.
+
+    ``trace_boundary`` alone loses holes; tracing every background pocket not
+    connected to the crop border preserves them as GeoJSON interior rings
+    (oriented opposite to the outer ring for the WindingFill renderer).
+    """
+    padded = np.pad(comp, 1, constant_values=False)
+    labels, count = label_components(~padded)
+    if count <= 1:
+        return []
+    exterior = int(labels[0, 0])
+    sizes = np.bincount(labels.ravel(), minlength=count + 1)
+    min_hole = max(4, min_area_px // 4)
+    holes = []
+    for lab in range(1, count + 1):
+        if lab == exterior or int(sizes[lab]) < min_hole:
+            continue
+        hmask = labels == lab
+        ys, xs = np.nonzero(hmask)
+        hy0, hx0 = int(ys.min()), int(xs.min())
+        hy1, hx1 = int(ys.max()) + 1, int(xs.max()) + 1
+        trace = trace_boundary(hmask[hy0:hy1, hx0:hx1])
+        ring = _ring_from_trace(trace, x0 + hx0 - 1, y0 + hy0 - 1,
+                                ds, origin)
+        if ring is not None:
+            holes.append(ring)
+    return holes
+
+
+def mask_to_regions(mask: np.ndarray, ds: float, min_area_px: int,
+                    max_polys: int = 1000,
+                    origin: tuple[float, float] = (0.0, 0.0)
+                    ) -> list[tuple[list[tuple[float, float]], list]]:
+    """Connected components -> ``[(outer_ring, [hole_rings...]), ...]``.
+
+    Rings are in scene coordinates (``origin`` offsets a sub-region ROI).
+    Holes are preserved for Polygon geometries with interior rings.
     """
     fg = int(mask.sum())
     if fg == 0:
@@ -273,10 +333,9 @@ def mask_to_polygons(mask: np.ndarray, ds: float, min_area_px: int,
             # ROI reads can have odd dimensions; crop before the 2x reshape
             m = mask[:h2 * 2, :w2 * 2].reshape(h2, 2, w2, 2).mean(
                 axis=(1, 3)) >= 0.5
-            return mask_to_polygons(m, ds * 2, max(1, min_area_px // 4),
-                                    max_polys, origin)
+            return mask_to_regions(m, ds * 2, max(1, min_area_px // 4),
+                                   max_polys, origin)
     labels, count = label_components(mask)
-    polys = []
     areas = []
     for lab in range(1, count + 1):
         comp = labels == lab
@@ -284,23 +343,39 @@ def mask_to_polygons(mask: np.ndarray, ds: float, min_area_px: int,
         if area >= min_area_px:
             areas.append((area, lab))
     areas.sort(reverse=True)
-    ox, oy = origin
+    regions = []
     for area, lab in areas[:max_polys]:
         comp = labels == lab
         ys, xs = np.nonzero(comp)
         y0, x0 = int(ys.min()), int(xs.min())
-        sub = comp[y0:int(ys.max()) + 1, x0:int(xs.max()) + 1]
-        trace = trace_boundary(sub)
-        if len(trace) > 4000:  # pre-decimate very long raster boundaries
-            stride = len(trace) // 4000 + 1
-            trace = trace[::stride]
-        ring = [[float((x0 + x) * ds) + ox, float((y0 + y) * ds) + oy]
-                for y, x in trace]
-        ring = douglas_peucker(ring, eps=max(ds, 1.0))
-        if len(ring) >= 3:
-            ring.append(ring[0])
-            polys.append(ring)
-    return polys
+        y1, x1 = int(ys.max()) + 1, int(xs.max()) + 1
+        sub = comp[y0:y1, x0:x1]
+        ring = _ring_from_trace(trace_boundary(sub), x0, y0, ds, origin)
+        if ring is None:
+            continue
+        holes = _hole_rings(sub, x0, y0, ds, min_area_px, origin)
+        outer_sign = _ring_area(ring) > 0
+        fixed_holes = []
+        for hole in holes:
+            if (_ring_area(hole) > 0) == outer_sign:
+                hole = list(reversed(hole))
+            fixed_holes.append(hole)
+        regions.append((ring, fixed_holes))
+    return regions
+
+
+def mask_to_polygons(mask: np.ndarray, ds: float, min_area_px: int,
+                     max_polys: int = 1000,
+                     origin: tuple[float, float] = (0.0, 0.0)
+                     ) -> list[list[tuple[float, float]]]:
+    """Connected components of a bool level-mask -> scene-px outer rings.
+
+    ``origin`` is the scene-pixel offset of the mask's top-left corner, so a
+    mask read from a sub-region (ROI) still produces whole-slide coordinates.
+    Use :func:`mask_to_regions` when holes are needed.
+    """
+    return [outer for outer, _holes in mask_to_regions(
+        mask, ds, min_area_px, max_polys, origin)]
 
 
 # --------------------------------------------------------------------------
@@ -700,12 +775,14 @@ class PixelClassifierExtension(Extension):
             "4) Create annotations from the classification\n"
             "Classes and the model are saved next to the slide."))
         self._add_btn.setText(tr("Add class"))
+        self._del_btn.setText(tr("Delete class"))
         self._capture_btn.setText(
             tr("Capture: on") if self._capture_btn.isChecked()
             else tr("Capture: off"))
         self._train_btn.setText(tr("Train"))
         self._live.setText(tr("Live classification overlay"))
         self._run_label.setText(tr("Run on:"))
+        self._point_label.setText(tr("Point patch:"))
         for data, key in (("visible", "Visible view"),
                           ("selected", "Selected annotation"),
                           ("whole", "Whole level")):
@@ -1061,16 +1138,22 @@ class PixelClassifierExtension(Extension):
         add.clicked.connect(
             lambda: self._add_class(tr("class {n}", n=len(self._classes) + 1)))
         row.addWidget(add)
+        self._del_btn = QPushButton(tr("Delete class"))
+        self._del_btn.setEnabled(False)
+        self._del_btn.clicked.connect(self._delete_class)
+        row.addWidget(self._del_btn)
+        lay.addLayout(row)
+
+        row_cap = QHBoxLayout()
         self._capture_btn = QPushButton(tr("Capture: off"))
         self._capture_btn.setCheckable(True)
         self._capture_btn.toggled.connect(self._on_capture_toggled)
-        row.addWidget(self._capture_btn)
-        lay.addLayout(row)
-
+        row_cap.addWidget(self._capture_btn)
         train = QPushButton(tr("Train"))
         train.clicked.connect(self._train)
         self._train_btn = train
-        lay.addWidget(train)
+        row_cap.addWidget(train)
+        lay.addLayout(row_cap)
         self._train_label = QLabel(tr("no model yet"))
         self._train_label.setStyleSheet("color:#9aa0a8;")
         self._train_label.setWordWrap(True)
@@ -1103,6 +1186,18 @@ class PixelClassifierExtension(Extension):
         self._min_area.setSingleStep(100)
         row2.addWidget(self._min_area)
         lay.addLayout(row2)
+
+        row3 = QHBoxLayout()
+        self._point_label = QLabel(tr("Point patch:"))
+        row3.addWidget(self._point_label)
+        self._point_size = QComboBox()
+        for size in (3, 5, 7):
+            self._point_size.addItem(f"{size}×{size}", size)
+        self._point_size.setCurrentIndex(0)
+        row3.addWidget(self._point_size)
+        row3.addStretch(1)
+        lay.addLayout(row3)
+
         create = QPushButton(tr("Create annotations from classification"))
         create.clicked.connect(self._create_annotations)
         self._create_btn = create
@@ -1146,10 +1241,15 @@ class PixelClassifierExtension(Extension):
         if self._class_list.count():
             self._class_list.setCurrentRow(idx)
         self._class_list.blockSignals(False)
+        self._update_class_buttons()
         state = self._current_state()
         if state is not None and self._class_list.currentItem() is not None:
             state.active_class_id = self._class_list.currentItem().data(
                 Qt.ItemDataRole.UserRole)
+
+    def _update_class_buttons(self) -> None:
+        if getattr(self, "_del_btn", None) is not None:
+            self._del_btn.setEnabled(len(self._classes) > 1)
 
     def _add_class(self, name: str) -> None:
         idx = len(self._classes)
@@ -1161,30 +1261,101 @@ class PixelClassifierExtension(Extension):
         item.setData(Qt.ItemDataRole.UserRole, cls["id"])
         self._class_list.addItem(item)
         self._class_list.setCurrentRow(self._class_list.count() - 1)
+        self._update_class_buttons()
         state = self._current_state()
         if state is not None:
             state.classes = self._classes
             state.active_class_id = cls["id"]
             state.loaded = True
             state.legacy_checked = True
-            model = state.model
-            if model is not None and model["W"].shape[1] != len(self._classes):
-                # The saved softmax has one column per old class.  Silently
-                # keeping it made the next open discard the model; be explicit
-                # and require a retrain instead.
-                state.model = None
-                state.live = False
-                self._set_train_status(state, "classes_changed")
-                try:
-                    state.overlay.clear_classifier()
-                    state.overlay.setVisible(False)
-                except RuntimeError:
-                    pass
-                if state.view is getattr(self.api, "view", None):
-                    self._model = None
-                    self._train_label.setText(state.train_text)
+            self._invalidate_model_if_class_count_changed(state)
             self._save_classifier(state)
         self._ensure_sets()
+
+    def _invalidate_model_if_class_count_changed(self, state) -> None:
+        model = state.model
+        if model is None or model["W"].shape[1] == len(self._classes):
+            return
+        # The saved softmax has one column per old class.  Silently keeping it
+        # made the next open discard the model; require a retrain explicitly.
+        state.model = None
+        state.live = False
+        self._set_train_status(state, "classes_changed")
+        try:
+            state.overlay.clear_classifier()
+            state.overlay.setVisible(False)
+        except RuntimeError:
+            pass
+        if state.view is getattr(self.api, "view", None):
+            self._model = None
+            self._train_label.setText(state.train_text)
+
+    def _delete_class(self, confirm: bool = True) -> None:
+        """Remove the selected class and its sample/result annotations."""
+        state = self._current_state()
+        if self.api is None or state is None:
+            return
+        item = self._class_list.currentItem()
+        if item is None or not self._classes:
+            return
+        cid = item.data(Qt.ItemDataRole.UserRole)
+        idx = next((i for i, c in enumerate(self._classes)
+                    if c["id"] == cid), -1)
+        if idx < 0:
+            return
+        cls = self._classes[idx]
+        if len(self._classes) <= 1:
+            self.api.status(
+                tr("Pixel Classifier: keep at least one class"), 6000)
+            return
+        if confirm:
+            ans = QMessageBox.question(
+                self._panel,
+                tr("Delete class"),
+                tr("Delete class '{name}' and its sample/result annotations?",
+                   name=cls["name"]),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No)
+            if ans != QMessageBox.StandardButton.Yes:
+                return
+        remove_sids = {f"pc:{cid}", f"cls:{cid}"}
+        store = self.api.store
+        if store is not None:
+            dead = []
+            touched = []
+            for obj in list(store.objects):
+                if not remove_sids.intersection(obj.sets):
+                    continue
+                keep = [s for s in obj.sets if s not in remove_sids]
+                if keep:
+                    obj.sets = keep
+                    touched.append(obj)
+                else:
+                    dead.append(obj.id)
+            if dead:
+                store.remove_objects(dead)
+            for obj in touched:
+                store.touch(obj)
+            for sid in remove_sids:
+                store.sets.pop(sid, None)
+            store.mark_dirty()
+        self._classes = [c for c in self._classes if c["id"] != cid]
+        state.classes = self._classes
+        if state.active_class_id == cid:
+            state.active_class_id = self._classes[0]["id"] if self._classes else None
+        self._invalidate_model_if_class_count_changed(state)
+        self._populate_class_list(state.classes, state.active_class_id)
+        self._ensure_sets(store, state.classes)
+        if self._capture_btn.isChecked():
+            self._set_capture(self._active_class())
+        self._save_classifier(state)
+        if state.view is getattr(self.api, "view", None):
+            self._train_label.setText(state.train_text)
+            if self.api.window is not None:
+                self.api.window._update_legend()
+        self.api.status(
+            tr("Pixel Classifier: deleted class '{name}'", name=cls["name"]),
+            5000)
 
     def _active_class(self):
         item = self._class_list.currentItem()
@@ -1290,8 +1461,13 @@ class PixelClassifierExtension(Extension):
                 if geom.get("type") == "Point" and coords:
                     # a point sample is a small patch around the click
                     x, y = float(coords[0]), float(coords[1])
+                    patch_size = int(
+                        getattr(self._point_size, "currentData", lambda: 3)()
+                        or 3)
+                    half = patch_size // 2
                     arr = self.api.source.read_region(
-                        (x - 1.0, y - 1.0), 0, (3, 3))
+                        (x - half, y - half), 0,
+                        (patch_size, patch_size))
                     if arr is not None and arr.size:
                         feats = pixel_features(arr)
                 elif geom.get("type") in ("Polygon", "MultiPolygon"):
@@ -1544,14 +1720,15 @@ class PixelClassifierExtension(Extension):
             origin = (x0 * ds, y0 * ds)
             for ci, out_sid in enumerate(out_sets):
                 mask = labels_full == ci
-                polys = mask_to_polygons(mask, ds, min_area_px, origin=origin)
-                polys_total += len(polys)
+                regions = mask_to_regions(mask, ds, min_area_px, origin=origin)
+                polys_total += len(regions)
                 if store is None:
                     continue
-                for i, ring in enumerate(polys):
+                for i, (ring, holes) in enumerate(regions):
                     new_objects.append(AnnotationObject(
                         id=f"pc_{ci}_{uuid.uuid4().hex[:8]}_{i}",
-                        geometry={"type": "Polygon", "coordinates": [ring]},
+                        geometry={"type": "Polygon",
+                                  "coordinates": [ring, *holes]},
                         properties={"source": "ext:pixel-classifier",
                                     "class": classes[ci]["name"]},
                         sets=[out_sid],
