@@ -3121,6 +3121,191 @@ def _():
 # --------------------------------------------------------------------------
 
 
+@check("interop: QuPath GeoJSON + ASAP/Aperio XML round-trip")
+def _():
+    import json
+    import shutil
+    import tempfile
+    from pathlib import Path
+
+    from slideviewer import interop
+    from slideviewer.annotations import AnnotationObject, AnnotationStore
+
+    store = AnnotationStore()
+    store.add_set("t", "Tumor", (220, 40, 40), alpha=150)
+    store.add_set("s", "Stroma", (40, 160, 220))
+    store.add_object(AnnotationObject(
+        id="p1", geometry={"type": "Point", "coordinates": [12.5, 22.0]},
+        properties={"name": "pin", "note": "hello"}, sets=["t"]))
+    store.add_object(AnnotationObject(
+        id="poly1", geometry={"type": "Polygon", "coordinates": [[
+            [10.0, 10.0], [100.0, 10.0], [100.0, 100.0], [10.0, 100.0],
+            [10.0, 10.0]]]},
+        properties={"name": "tumor", "comment": "c"}, sets=["t"]))
+    store.add_object(AnnotationObject(
+        id="line1", geometry={"type": "LineString",
+                              "coordinates": [[0.0, 0.0], [50.0, 50.0]]},
+        sets=["s"]))
+
+    doc = interop.store_to_qupath_dict(store)
+    assert len(doc["features"]) == 3
+    for feat in doc["features"]:
+        props = feat["properties"]
+        assert props["objectType"] == "annotation"
+        assert props["classification"]["name"]
+
+    tmp = Path(tempfile.mkdtemp(prefix="interop_"))
+    try:
+        p = tmp / "a.geojson"
+        p.write_text(json.dumps(store.to_dict()), encoding="utf-8")
+        loaded = interop.load_annotation_file(p)
+        assert len(loaded.objects) == 3
+        assert {s.name for s in loaded.sets.values()} >= {"Tumor", "Stroma"}
+
+        asap = interop.export_asap_xml(store)
+        assert "<ASAP_Annotations>" in asap and 'Type="Point"' in asap
+        ap = tmp / "a.xml"
+        ap.write_text(asap, encoding="utf-8")
+        s2 = interop.load_annotation_file(ap)
+        assert len(s2.objects) == 3
+        assert any(o.geometry["type"] == "Point" for o in s2.objects)
+        assert any(o.properties.get("name") == "pin" for o in s2.objects)
+        assert {s.name for s in s2.sets.values()} >= {"Tumor", "Stroma"}
+
+        aperio = interop.export_aperio_xml(store)
+        assert "<Annotations>" in aperio and 'Type="Dot"' in aperio
+        s3 = interop.import_xml_annotations(aperio)
+        assert len(s3.objects) == 3
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+@check("roadmap: wand, similar tissue, feature plot, DZI export")
+def _():
+    import shutil
+    import tempfile
+    from pathlib import Path
+
+    import numpy as np
+    from PIL import Image
+    from PySide6.QtWidgets import QApplication
+
+    from slideviewer.annotations import AnnotationObject, AnnotationStore
+    from slideviewer.dzi import export_dzi
+    from slideviewer.extensions.feature_plot import FeaturePlotExtension, ScatterPlot
+    from slideviewer.features import object_features
+    from slideviewer.similar import find_similar_regions, patch_features
+    from slideviewer.sources import open_slide
+    from slideviewer.wand import wand_polygon
+
+    QApplication.instance() or QApplication([])
+
+    # wand: trace a red rectangle on white
+    img = np.full((96, 96, 3), 255, dtype=np.uint8)
+    img[20:70, 25:65] = (200, 40, 40)
+    ring = wand_polygon(img, (40, 40), tolerance=30.0)
+    assert ring is not None and len(ring) >= 5
+    xs = [p[0] for p in ring]
+    ys = [p[1] for p in ring]
+    assert min(xs) <= 27 and max(xs) >= 63
+    assert min(ys) <= 22 and max(ys) >= 68
+
+    # object features: physical units and shape metrics
+    sq = AnnotationObject(id="sq", geometry={"type": "Polygon", "coordinates": [[
+        [0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0],
+        [0.0, 0.0]]]})
+    f = object_features(sq, mpp=None)
+    assert abs(f["area"] - 100.0) < 1e-6
+    assert abs(f["perimeter"] - 40.0) < 1e-6
+    assert abs(f["aspect"] - 1.0) < 1e-6
+    f2 = object_features(sq, mpp=0.5)
+    assert abs(f2["area"] - 25.0) < 1e-6 and abs(f2["perimeter"] - 20.0) < 1e-6
+
+    tmp = Path(tempfile.mkdtemp(prefix="sv_feat_"))
+    try:
+        # similar tissue: one red grid cell on a blue slide
+        arr = np.zeros((512, 512, 3), dtype=np.uint8)
+        arr[...] = (30, 70, 180)
+        arr[64:128, 64:128] = (210, 40, 40)
+        png = tmp / "sim.png"
+        Image.fromarray(arr).save(png)
+        src = open_slide(png)
+        try:
+            assert patch_features(arr[:32, :32]) is not None
+            found = find_similar_regions(src, (64.0, 64.0, 64.0, 64.0),
+                                         cols=8, top_k=3)
+            assert found, "similar-tissue search returned nothing"
+            x, y, w, h, score = found[0]
+            assert abs(x - 64.0) < 1.0 and abs(y - 64.0) < 1.0, found[0]
+            assert 0.0 < score <= 1.0
+            # DZI export + minimal viewer page
+            out = tmp / "export"
+            dzi = export_dzi(src, out, basename="sim", tile_size=254,
+                             overlap=1)
+            assert dzi.is_file()
+            assert 'Width="512"' in dzi.read_text(encoding="utf-8")
+            assert (out / "index.html").is_file()
+            assert (out / "sim_files" / "0" / "0_0.jpg").is_file()
+            top = out / "sim_files" / "9" / "0_0.jpg"  # max level for 512
+            assert top.is_file(), list((out / "sim_files").rglob("*.jpg"))
+            tile_img = Image.open(top)
+            assert tile_img.size[0] == 255, tile_img.size
+        finally:
+            src.close()
+
+        # feature plot gating turns a rectangle into a set
+        store = AnnotationStore()
+        store.add_set("a", "A", (220, 80, 80))
+        for i, side in enumerate((10.0, 20.0, 30.0)):
+            store.add_object(AnnotationObject(
+                id=f"o{i}", sets=["a"], geometry={"type": "Polygon",
+                "coordinates": [[[i * 100.0, 0.0],
+                                 [i * 100.0 + side, 0.0],
+                                 [i * 100.0 + side, side],
+                                 [i * 100.0, side],
+                                 [i * 100.0, 0.0]]]}))
+
+        class _FakeApi:
+            def __init__(self, st):
+                self.store = st
+                self.view = object()
+                self.source = None
+                self.window = object()
+                self.last_status = ""
+
+            def add_sidebar_tab(self, key, title, widget):
+                self.panel = widget
+
+            def remove_sidebar_tab(self, key):
+                pass
+
+            def set_sidebar_tab_title(self, key, title):
+                pass
+
+            def status(self, msg, timeout=5000):
+                self.last_status = msg
+
+            def on_slide_changed(self, cb):
+                return lambda: None
+
+        api = _FakeApi(store)
+        ext = FeaturePlotExtension()
+        ext.activate(api)
+        try:
+            assert len(ext._plot._points) == 3
+            gate = ext._plot.set_gate(0.0, 0.0, 450.0, 100.0)
+            assert len(gate) == 2, gate
+            ext._create_set_from_gate()
+            sids = [sid for sid in store.sets if sid.startswith("gate:")]
+            assert sids, "gate set was not created"
+            gated = {o.id for o in store.objects if sids[0] in o.sets}
+            assert gated == {"o0", "o1"}, gated
+        finally:
+            ext.deactivate()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 @check("cloupe reader: clusterings + projections -> multi-set store")
 def _():
     path = ROOT / "test_data" / "cloupe" / "pbmc_1k_v3.cloupe"

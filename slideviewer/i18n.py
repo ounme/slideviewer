@@ -370,6 +370,61 @@ _RU = {
     "whole level": "весь уровень",
     "Pixel Classifier: {count} annotation polygons (level {level}, {where})":
         "Пиксельный классификатор: полигонов аннотаций — {count} (уровень {level}, {where})",
+    # interop / wand / similar tissue / DZI / feature plot
+    "&Wand": "&Волшебная палочка",
+    "Click a tissue region to trace its outline":
+        "Кликните по области ткани, чтобы обвести её контур",
+    "Wand": "Палочка",
+    "Wand: no tissue region found at click":
+        "Палочка: в точке клика не найдена область ткани",
+    "Export annotations (ASAP XML)…": "Экспорт аннотаций (ASAP XML)…",
+    "ASAP XML with annotation groups": "ASAP XML с группами аннотаций",
+    "Export annotations (Aperio ImageScope XML)…":
+        "Экспорт аннотаций (Aperio ImageScope XML)…",
+    "Aperio ImageScope XML with annotation groups":
+        "Aperio ImageScope XML с группами аннотаций",
+    "Export slide to Deep Zoom (DZI + viewer)…":
+        "Экспорт слайда в Deep Zoom (DZI + просмотрщик)…",
+    "Write a DZI pyramid and a browser viewer into a folder":
+        "Записать пирамиду DZI и браузерный просмотрщик в папку",
+    "&Import annotations (GeoJSON / XML)…": "&Импорт аннотаций (GeoJSON / XML)…",
+    "Import GeoJSON or ASAP/Aperio XML annotations":
+        "Импорт аннотаций GeoJSON или ASAP/Aperio XML",
+    "Find similar &tissue": "Найти похожую &ткань",
+    "Create an annotation set with regions matching the selected object or view centre":
+        "Создать набор областей, похожих на выбранный объект или центр вида",
+    "Import annotations (GeoJSON / XML)": "Импорт аннотаций (GeoJSON / XML)",
+    "XML files": "Файлы XML",
+    "Could not export XML": "Не удалось экспортировать XML",
+    "Could not import annotations": "Не удалось импортировать аннотации",
+    "Could not export DZI": "Не удалось экспортировать DZI",
+    "Exporting DZI: {done}/{total}": "Экспорт DZI: {done}/{total}",
+    "DZI exported to {path}": "DZI экспортирован в {path}",
+    "Similar tissue: no matching regions found":
+        "Похожая ткань: подходящие области не найдены",
+    "Similar tissue {n}": "Похожая ткань {n}",
+    "Similar tissue: added {count} regions in set '{name}'":
+        "Похожая ткань: добавлено областей — {count} в набор «{name}»",
+    "Feature plot": "График признаков",
+    "Object-level morphometry scatter plot with rectangular gating: gate objects by area, perimeter, aspect ratio, vertex count or compactness and turn the gate into a new annotation set.":
+        "Диаграмма рассеяния морфометрии объектов с прямоугольным гейтингом: отбирайте объекты по площади, периметру, соотношению сторон, числу вершин или компактности и превращайте гейт в новый набор аннотаций.",
+    "Features": "Признаки",
+    "Drag a rectangle on the plot to gate objects":
+        "Нарисуйте прямоугольник на графике, чтобы отобрать объекты",
+    "X axis:": "Ось X:",
+    "Y axis:": "Ось Y:",
+    "Area": "Площадь",
+    "Perimeter": "Периметр",
+    "Aspect ratio": "Соотношение сторон",
+    "Vertices": "Вершины",
+    "Compactness": "Компактность",
+    "{n} objects in gate": "Объектов в гейте: {n}",
+    "Create set from gate": "Создать набор из гейта",
+    "Refresh": "Обновить",
+    "Gate {n}": "Гейт {n}",
+    "Feature plot: created set '{name}' ({count} objects)":
+        "График признаков: создан набор «{name}» ({count} объектов)",
+    "No annotation objects": "Нет объектов аннотаций",
     # minimap
     "no slide": "нет слайда",
 }
@@ -643,6 +698,59 @@ _ZH = {
     "whole level": "整个级别",
     "Pixel Classifier: {count} annotation polygons (level {level}, {where})":
         "像素分类器：{count} 个标注多边形（级别 {level}，{where}）",
+    "&Wand": "魔棒(&W)",
+    "Click a tissue region to trace its outline":
+        "点击组织区域以勾勒其轮廓",
+    "Wand": "魔棒",
+    "Wand: no tissue region found at click":
+        "魔棒：点击处未找到组织区域",
+    "Export annotations (ASAP XML)…": "导出标注（ASAP XML）…",
+    "ASAP XML with annotation groups": "带标注组的 ASAP XML",
+    "Export annotations (Aperio ImageScope XML)…":
+        "导出标注（Aperio ImageScope XML）…",
+    "Aperio ImageScope XML with annotation groups":
+        "带标注组的 Aperio ImageScope XML",
+    "Export slide to Deep Zoom (DZI + viewer)…":
+        "将切片导出为 Deep Zoom（DZI + 查看器）…",
+    "Write a DZI pyramid and a browser viewer into a folder":
+        "将 DZI 金字塔和浏览器查看器写入文件夹",
+    "&Import annotations (GeoJSON / XML)…": "导入标注（GeoJSON / XML）(&I)…",
+    "Import GeoJSON or ASAP/Aperio XML annotations":
+        "导入 GeoJSON 或 ASAP/Aperio XML 标注",
+    "Find similar &tissue": "查找相似组织(&T)",
+    "Create an annotation set with regions matching the selected object or view centre":
+        "创建与所选对象或视图中心匹配的区域标注集",
+    "Import annotations (GeoJSON / XML)": "导入标注（GeoJSON / XML）",
+    "XML files": "XML 文件",
+    "Could not export XML": "无法导出 XML",
+    "Could not import annotations": "无法导入标注",
+    "Could not export DZI": "无法导出 DZI",
+    "Exporting DZI: {done}/{total}": "正在导出 DZI：{done}/{total}",
+    "DZI exported to {path}": "DZI 已导出到 {path}",
+    "Similar tissue: no matching regions found": "相似组织：未找到匹配区域",
+    "Similar tissue {n}": "相似组织 {n}",
+    "Similar tissue: added {count} regions in set '{name}'":
+        "相似组织：已在集合“{name}”中添加 {count} 个区域",
+    "Feature plot": "特征图",
+    "Object-level morphometry scatter plot with rectangular gating: gate objects by area, perimeter, aspect ratio, vertex count or compactness and turn the gate into a new annotation set.":
+        "带矩形门控的对象级形态学散点图：按面积、周长、长宽比、顶点数或紧凑度筛选对象，并将门控结果转换为新的标注集。",
+    "Features": "特征",
+    "Drag a rectangle on the plot to gate objects":
+        "在图上拖动矩形以筛选对象",
+    "X axis:": "X 轴：",
+    "Y axis:": "Y 轴：",
+    "Area": "面积",
+    "Perimeter": "周长",
+    "Aspect ratio": "长宽比",
+    "Vertices": "顶点数",
+    "Compactness": "紧凑度",
+    "{n} objects in gate": "门控内对象：{n}",
+    "Create set from gate": "从门控创建集合",
+    "Refresh": "刷新",
+    "Gate {n}": "门控 {n}",
+    "Feature plot: created set '{name}' ({count} objects)":
+        "特征图：已创建集合“{name}”（{count} 个对象）",
+    "No annotation objects": "没有标注对象",
     "no slide": "无切片",
 }
 
@@ -924,6 +1032,61 @@ _ES = {
     "whole level": "nivel completo",
     "Pixel Classifier: {count} annotation polygons (level {level}, {where})":
         "Clasificador de píxeles: {count} polígonos de anotación (nivel {level}, {where})",
+    "&Wand": "&Varita mágica",
+    "Click a tissue region to trace its outline":
+        "Haga clic en una región de tejido para trazar su contorno",
+    "Wand": "Varita",
+    "Wand: no tissue region found at click":
+        "Varita: no se encontró una región de tejido en el clic",
+    "Export annotations (ASAP XML)…": "Exportar anotaciones (ASAP XML)…",
+    "ASAP XML with annotation groups": "ASAP XML con grupos de anotación",
+    "Export annotations (Aperio ImageScope XML)…":
+        "Exportar anotaciones (Aperio ImageScope XML)…",
+    "Aperio ImageScope XML with annotation groups":
+        "Aperio ImageScope XML con grupos de anotación",
+    "Export slide to Deep Zoom (DZI + viewer)…":
+        "Exportar portaobjetos a Deep Zoom (DZI + visor)…",
+    "Write a DZI pyramid and a browser viewer into a folder":
+        "Escribir una pirámide DZI y un visor de navegador en una carpeta",
+    "&Import annotations (GeoJSON / XML)…":
+        "&Importar anotaciones (GeoJSON / XML)…",
+    "Import GeoJSON or ASAP/Aperio XML annotations":
+        "Importar anotaciones GeoJSON o ASAP/Aperio XML",
+    "Find similar &tissue": "Buscar &tejido similar",
+    "Create an annotation set with regions matching the selected object or view centre":
+        "Crear un conjunto de anotaciones con regiones similares al objeto seleccionado o al centro de la vista",
+    "Import annotations (GeoJSON / XML)": "Importar anotaciones (GeoJSON / XML)",
+    "XML files": "Archivos XML",
+    "Could not export XML": "No se pudo exportar XML",
+    "Could not import annotations": "No se pudieron importar las anotaciones",
+    "Could not export DZI": "No se pudo exportar DZI",
+    "Exporting DZI: {done}/{total}": "Exportando DZI: {done}/{total}",
+    "DZI exported to {path}": "DZI exportado a {path}",
+    "Similar tissue: no matching regions found":
+        "Tejido similar: no se encontraron regiones coincidentes",
+    "Similar tissue {n}": "Tejido similar {n}",
+    "Similar tissue: added {count} regions in set '{name}'":
+        "Tejido similar: añadidas {count} regiones al conjunto «{name}»",
+    "Feature plot": "Gráfico de características",
+    "Object-level morphometry scatter plot with rectangular gating: gate objects by area, perimeter, aspect ratio, vertex count or compactness and turn the gate into a new annotation set.":
+        "Diagrama de dispersión de morfometría de objetos con compuerta rectangular: filtre objetos por área, perímetro, relación de aspecto, número de vértices o compacidad y convierta la compuerta en un nuevo conjunto de anotaciones.",
+    "Features": "Características",
+    "Drag a rectangle on the plot to gate objects":
+        "Arrastre un rectángulo en el gráfico para filtrar objetos",
+    "X axis:": "Eje X:",
+    "Y axis:": "Eje Y:",
+    "Area": "Área",
+    "Perimeter": "Perímetro",
+    "Aspect ratio": "Relación de aspecto",
+    "Vertices": "Vértices",
+    "Compactness": "Compacidad",
+    "{n} objects in gate": "Objetos en la compuerta: {n}",
+    "Create set from gate": "Crear conjunto desde compuerta",
+    "Refresh": "Actualizar",
+    "Gate {n}": "Compuerta {n}",
+    "Feature plot: created set '{name}' ({count} objects)":
+        "Gráfico de características: conjunto «{name}» creado ({count} objetos)",
+    "No annotation objects": "Sin objetos de anotación",
     "no slide": "sin portaobjetos",
 }
 

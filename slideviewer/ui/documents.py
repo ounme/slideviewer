@@ -22,6 +22,7 @@ _TOOL_LABELS = {
     "rect": "Rectangle",
     "ellipse": "Ellipse",
     "line": "Line",
+    "wand": "Wand",
 }
 
 

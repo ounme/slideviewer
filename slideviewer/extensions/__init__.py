@@ -191,6 +191,7 @@ class ExtensionManager(QObject):
             ext.api = None
 
 
+from .feature_plot import FeaturePlotExtension  # noqa: E402
 from .pixel_classifier import PixelClassifierExtension  # noqa: E402
 
-BUILTINS: list[type[Extension]] = [PixelClassifierExtension]
+BUILTINS: list[type[Extension]] = [PixelClassifierExtension, FeaturePlotExtension]

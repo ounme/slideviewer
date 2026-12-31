@@ -824,7 +824,7 @@ class SlideView(QGraphicsView):
         pan that happens to start on an annotation cannot displace data.
         """
         if mode not in ("off", "move", "point", "polygon", "rect",
-                        "ellipse", "line"):
+                        "ellipse", "line", "wand"):
             raise ValueError(f"unknown edit mode: {mode!r}")
         self._edit_mode = mode
         self._band_start = None
@@ -874,6 +874,40 @@ class SlideView(QGraphicsView):
         elif self._edit_mode == "polygon":
             self._draft.append(scene_pt)
             self._draft_item.set_points(self._draft, scene_pt)
+        elif self._edit_mode == "wand":
+            self._wand_at(scene_pt)
+
+    def _wand_at(self, scene_pt: QPointF) -> None:
+        """Trace a colour-similar region around the click and emit a polygon."""
+        source = self.slide_source
+        if source is None:
+            return
+        from .i18n import tr
+        from .wand import wand_polygon
+
+        level = int(getattr(self.slide_item, "_level", 0) or 0)
+        level = max(0, min(level, source.level_count - 1))
+        ds = float(source.level_downsamples[level])
+        patch = 160
+        half = patch / 2.0
+        x0 = scene_pt.x() - half * ds
+        y0 = scene_pt.y() - half * ds
+        try:
+            arr = source.read_region((x0, y0), level, (patch, patch), -1, 0)
+        except Exception:
+            arr = None
+        ring = None
+        if arr is not None and getattr(arr, "size", 0):
+            ring = wand_polygon(arr, (patch // 2, patch // 2), tolerance=34.0)
+        if not ring:
+            win = self.window()
+            sb = win.statusBar() if hasattr(win, "statusBar") else None
+            if sb is not None:
+                sb.showMessage(tr("Wand: no tissue region found at click"), 4000)
+            return
+        scene_ring = [[x0 + x * ds, y0 + y * ds] for x, y in ring]
+        self.annotationDrawn.emit(
+            {"type": "Polygon", "coordinates": [scene_ring]})
 
     def edit_finish_polygon(self) -> None:
         if self._edit_mode == "polygon" and len(self._draft) >= 3:

@@ -79,6 +79,12 @@ def _glyph(mode: str, color: QColor) -> QPixmap:
         p.drawLine(QPointF(11, 15), QPointF(11, 19))
         p.drawLine(QPointF(3, 11), QPointF(7, 11))
         p.drawLine(QPointF(15, 11), QPointF(19, 11))
+    elif mode == "wand":  # magic wand: diagonal rod + sparkles
+        p.drawLine(QPointF(5, 17), QPointF(14, 8))
+        p.drawLine(QPointF(15.5, 6.5), QPointF(18, 4))
+        p.drawLine(QPointF(17.5, 8.5), QPointF(19, 8.5))
+        p.drawLine(QPointF(14.5, 5.5), QPointF(14.5, 3.5))
+        p.drawLine(QPointF(12.5, 7.5), QPointF(10.5, 7.5))
     p.end()
     return pix
 

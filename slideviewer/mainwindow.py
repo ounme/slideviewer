@@ -346,10 +346,31 @@ class MainWindow(
             "GeoJSON with QuPath-style classification blocks")
         self._export_qpgeo_action.triggered.connect(self._export_qupath_geojson)
 
+        self._export_asap_action = self._new_action(
+            "Export annotations (ASAP XML)…",
+            "ASAP XML with annotation groups")
+        self._export_asap_action.triggered.connect(self._export_asap_xml)
+
+        self._export_aperio_action = self._new_action(
+            "Export annotations (Aperio ImageScope XML)…",
+            "Aperio ImageScope XML with annotation groups")
+        self._export_aperio_action.triggered.connect(self._export_aperio_xml)
+
+        self._export_dzi_action = self._new_action(
+            "Export slide to Deep Zoom (DZI + viewer)…",
+            "Write a DZI pyramid and a browser viewer into a folder")
+        self._export_dzi_action.triggered.connect(self._export_dzi)
+
         self._import_qpgeo_action = self._new_action(
-            "&Import annotations (GeoJSON)…",
-            "Import GeoJSON; QuPath classifications become sets")
+            "&Import annotations (GeoJSON / XML)…",
+            "Import GeoJSON or ASAP/Aperio XML annotations")
         self._import_qpgeo_action.triggered.connect(self._import_geojson)
+
+        self._similar_action = self._new_action(
+            "Find similar &tissue",
+            "Create an annotation set with regions matching the selected object or view centre")
+        self._similar_action.setShortcut(QKeySequence("Ctrl+Shift+F"))
+        self._similar_action.triggered.connect(self._find_similar_tissue)
 
         self._save_ann_action = self._new_action(
             "&Save annotations", "Write the sidecar (JSON + binary cache)")
@@ -418,6 +439,11 @@ class MainWindow(
         self._tool_point_action.setCheckable(True)
         self._tool_point_action.setShortcut(QKeySequence("Y"))
         self._tool_group_add(self._tool_point_action, "point")
+        self._tool_wand_action = self._new_action(
+            "&Wand", "Click a tissue region to trace its outline")
+        self._tool_wand_action.setCheckable(True)
+        self._tool_wand_action.setShortcut(QKeySequence("W"))
+        self._tool_group_add(self._tool_wand_action, "wand")
 
     def _tool_group_add(self, action: QAction, mode: str) -> None:
         from .toolicons import tool_icon
@@ -442,7 +468,10 @@ class MainWindow(
         file_menu.addAction(self._open_cloupe_action)
         file_menu.addAction(self._save_ann_action)
         file_menu.addAction(self._export_qpgeo_action)
+        file_menu.addAction(self._export_asap_action)
+        file_menu.addAction(self._export_aperio_action)
         file_menu.addAction(self._import_qpgeo_action)
+        file_menu.addAction(self._export_dzi_action)
         file_menu.addSeparator()
         file_menu.addAction(self._close_action)
         file_menu.addAction(self._quit_action)
@@ -455,10 +484,13 @@ class MainWindow(
         edit_menu.addAction(self._tool_line_action)
         edit_menu.addAction(self._tool_polygon_action)
         edit_menu.addAction(self._tool_point_action)
+        edit_menu.addAction(self._tool_wand_action)
         edit_menu.addSeparator()
         edit_menu.addAction(self._undo_ann_action)
         edit_menu.addAction(self._save_ann_action)
         edit_menu.addAction(self._bnc_action)
+        edit_menu.addSeparator()
+        edit_menu.addAction(self._similar_action)
 
         view_menu = self._new_menu(self._menubar, "&View")
         # Keep the QMenu reference: looking it up later via
@@ -644,6 +676,7 @@ class MainWindow(
         self._edit_toolbar.addAction(self._tool_line_action)
         self._edit_toolbar.addAction(self._tool_polygon_action)
         self._edit_toolbar.addAction(self._tool_point_action)
+        self._edit_toolbar.addAction(self._tool_wand_action)
         self._edit_toolbar.addSeparator()
         self._edit_set_label = QLabel(f" {tr('Set:')} ", self)
         self._edit_set_combo = QComboBox(self)

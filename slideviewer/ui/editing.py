@@ -17,7 +17,15 @@ from ..annotations import (
     AnnotationStore,
     translate_geometry,
 )
+from ..dzi import export_dzi
 from ..i18n import tr
+from ..interop import (
+    export_aperio_xml,
+    export_asap_xml,
+    load_annotation_file,
+    store_to_qupath_dict,
+)
+from ..similar import find_similar_regions
 
 
 
@@ -137,7 +145,8 @@ class AnnotationEditingMixin:
                   "polygon": self._tool_polygon_action,
                   "rect": self._tool_rect_action,
                   "ellipse": self._tool_ellipse_action,
-                  "line": self._tool_line_action}[mode]
+                  "line": self._tool_line_action,
+                  "wand": self._tool_wand_action}[mode]
         if not action.isChecked():
             action.setChecked(True)
 
@@ -244,15 +253,7 @@ class AnnotationEditingMixin:
             return
         import json as _json
 
-        doc = store.to_dict()
-        for feat in doc.get("features", []):
-            props = feat.get("properties") or {}
-            cls = props.get("classification")
-            if not isinstance(cls, dict) or not cls.get("name"):
-                sets_named = props.get("sets_named") or []
-                if sets_named:
-                    props["classification"] = {"name": sets_named[0]}
-            props["objectType"] = "annotation"
+        doc = store_to_qupath_dict(store)
         try:
             Path(path).write_text(_json.dumps(doc, ensure_ascii=False, indent=1),
                                   encoding="utf-8")
@@ -262,16 +263,87 @@ class AnnotationEditingMixin:
         self.statusBar().showMessage(
             tr("exported {count} objects", count=len(doc["features"])), 5000)
 
-    def _import_geojson(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(
-            self, tr("Import GeoJSON"), "",
-            f"{tr('GeoJSON files')} (*.geojson *.json);;{tr('All files')} (*)")
+    def _export_xml(self, kind: str) -> None:
+        store = self._view.annotation_store
+        if store is None or not store.objects:
+            self.statusBar().showMessage(tr("No annotations to export"), 4000)
+            return
+        if kind == "asap":
+            title = tr("Export annotations (ASAP XML)…")
+            default = "annotations_asap.xml"
+            producer = export_asap_xml
+        else:
+            title = tr("Export annotations (Aperio ImageScope XML)…")
+            default = "annotations_aperio.xml"
+            producer = export_aperio_xml
+        path, _ = QFileDialog.getSaveFileName(
+            self, title, default,
+            f"{tr('XML files')} (*.xml);;{tr('All files')} (*)")
         if not path:
             return
         try:
-            store = AnnotationStore.load(path)
+            Path(path).write_text(producer(store), encoding="utf-8")
+        except (OSError, ValueError) as exc:
+            self._show_error(tr("Could not export XML"), str(exc))
+            return
+        self.statusBar().showMessage(
+            tr("exported {count} objects", count=len(store.objects)), 5000)
+
+    def _export_asap_xml(self) -> None:
+        self._export_xml("asap")
+
+    def _export_aperio_xml(self) -> None:
+        self._export_xml("aperio")
+
+    def _export_dzi(self) -> None:
+        source = self._source
+        path = self._path
+        if source is None or path is None:
+            self.statusBar().showMessage(tr("Open a slide first"), 4000)
+            return
+        chosen = QFileDialog.getExistingDirectory(
+            self, tr("Export slide to Deep Zoom (DZI + viewer)…"))
+        if not chosen:
+            return
+        out_dir = Path(chosen) / f"{path.stem}_dzi"
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QApplication
+
+        def progress(done: int, total: int) -> None:
+            if done == total or done % 8 == 0:
+                self.statusBar().showMessage(
+                    tr("Exporting DZI: {done}/{total}",
+                       done=done, total=total))
+                app = QApplication.instance()
+                if app is not None:
+                    app.processEvents()
+
+        app = QApplication.instance()
+        if app is not None:
+            app.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            export_dzi(source, out_dir, basename=path.stem,
+                       tile_size=254, overlap=1, quality=82, progress=progress)
         except Exception as exc:
-            self._show_error(tr("Could not import GeoJSON"),
+            self._show_error(tr("Could not export DZI"), str(exc))
+            return
+        finally:
+            if app is not None:
+                app.restoreOverrideCursor()
+        self.statusBar().showMessage(
+            tr("DZI exported to {path}", path=str(out_dir)), 7000)
+
+    def _import_geojson(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, tr("Import annotations (GeoJSON / XML)"), "",
+            f"{tr('GeoJSON files')} (*.geojson *.json);;"
+            f"{tr('XML files')} (*.xml);;{tr('All files')} (*)")
+        if not path:
+            return
+        try:
+            store = load_annotation_file(path)
+        except Exception as exc:
+            self._show_error(tr("Could not import annotations"),
                              f"{path}\n\n{type(exc).__name__}: {exc}")
             return
         self._view.set_annotations(store)
@@ -281,3 +353,67 @@ class AnnotationEditingMixin:
         self.statusBar().showMessage(
             tr("imported {objects} objects, {sets} sets",
                objects=len(store.objects), sets=len(store.sets)), 5000)
+
+    def _find_similar_tissue(self) -> None:
+        source = self._source
+        view = self._view
+        if source is None:
+            self.statusBar().showMessage(tr("Open a slide first"), 4000)
+            return
+        entry = view._annotations.selected_entry()
+        if entry is not None:
+            r = entry.rect
+            query = (r.left(), r.top(), max(r.width(), 2.0),
+                     max(r.height(), 2.0))
+        else:
+            exposed = view.mapToScene(view.viewport().rect()).boundingRect()
+            side = max(8.0, min(exposed.width(), exposed.height()) * 0.25)
+            cx, cy = exposed.center().x(), exposed.center().y()
+            query = (cx - side / 2.0, cy - side / 2.0, side, side)
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QApplication
+
+        app = QApplication.instance()
+        if app is not None:
+            app.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            regions = find_similar_regions(source, query, cols=12, top_k=10)
+        except Exception:
+            regions = []
+        finally:
+            if app is not None:
+                app.restoreOverrideCursor()
+        if not regions:
+            self.statusBar().showMessage(
+                tr("Similar tissue: no matching regions found"), 5000)
+            return
+        store = view.annotation_store
+        if store is None:
+            store = AnnotationStore()
+            store.slide_path = str(self._path) if self._path else None
+            view.set_annotations(store)
+            self._update_legend()
+            self._save_ann_action.setEnabled(self._path is not None)
+        n = 1
+        while f"similar:{n}" in store.sets:
+            n += 1
+        sid = f"similar:{n}"
+        name = tr("Similar tissue {n}", n=n)
+        store.add_set(sid, name, (255, 196, 64), alpha=80)
+        new_objects = []
+        for i, (x, y, w, h, score) in enumerate(regions):
+            ring = [[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]]
+            new_objects.append(AnnotationObject(
+                id=f"similar_{n}_{i}_{len(store.objects)}",
+                geometry={"type": "Polygon", "coordinates": [ring]},
+                properties={"source": "similar", "score": round(score, 4)},
+                sets=[sid]))
+        store.add_objects(new_objects)
+        store.mark_dirty()
+        self._update_legend()
+        self._save_ann_action.setEnabled(self._path is not None)
+        self._view._annotations.set_selected(new_objects[0].id)
+        self._on_annotation_selected(new_objects[0])
+        self.statusBar().showMessage(
+            tr("Similar tissue: added {count} regions in set '{name}'",
+               count=len(new_objects), name=name), 6000)
