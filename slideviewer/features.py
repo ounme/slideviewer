@@ -14,43 +14,42 @@ FEATURES = (
 )
 
 
-def _ring_area(ring) -> float:
-    if len(ring) < 3:
-        return 0.0
-    s = 0.0
-    for i in range(len(ring) - 1):
-        x0, y0 = float(ring[i][0]), float(ring[i][1])
-        x1, y1 = float(ring[i + 1][0]), float(ring[i + 1][1])
-        s += x0 * y1 - x1 * y0
-    return abs(s) * 0.5
-
-
-def _ring_perimeter(ring) -> float:
-    total = 0.0
-    for i in range(len(ring) - 1):
-        x0, y0 = float(ring[i][0]), float(ring[i][1])
-        x1, y1 = float(ring[i + 1][0]), float(ring[i + 1][1])
-        total += math.hypot(x1 - x0, y1 - y0)
-    return total
+def _ring_metrics(ring) -> tuple[float, float]:
+    """Signed shoelace area and open-ring perimeter in one pass."""
+    n = len(ring)
+    if n < 2:
+        return 0.0, 0.0
+    px, py = ring[0][0], ring[0][1]
+    area = 0.0
+    perim = 0.0
+    hypot = math.hypot
+    for i in range(1, n):
+        x, y = ring[i][0], ring[i][1]
+        area += px * y - x * py
+        perim += hypot(x - px, y - py)
+        px, py = x, y
+    return area * 0.5, perim
 
 
 def _polygon_metrics(poly) -> tuple[float, float, int]:
     if not poly:
         return 0.0, 0.0, 0
     outer = poly[0]
-    area = _ring_area(outer)
-    perim = _ring_perimeter(outer)
+    area_s, perim = _ring_metrics(outer)
+    area = abs(area_s)
     vertices = len(outer)
     for hole in poly[1:]:
-        area -= _ring_area(hole)
-        perim += _ring_perimeter(hole)
+        ha, hp = _ring_metrics(hole)
+        area -= abs(ha)
+        perim += hp
         vertices += len(hole)
     return max(0.0, area), perim, vertices
 
 
-def object_features(obj, mpp: float | None = None) -> dict:
-    """Feature dict for one AnnotationObject (scene pixels -> physical if mpp)."""
-    geom = getattr(obj, "geometry", None) or {}
+def features_from_geometry(geom: dict | None,
+                           mpp: float | None = None) -> dict:
+    """Feature dict for one geometry (scene pixels -> physical if mpp)."""
+    geom = geom or {}
     gtype = geom.get("type")
     coords = geom.get("coordinates")
     area = perim = 0.0
@@ -102,3 +101,17 @@ def object_features(obj, mpp: float | None = None) -> dict:
         "vertices": float(vertices),
         "compactness": compact,
     }
+
+
+def object_features(obj, mpp: float | None = None) -> dict:
+    """Feature dict for one AnnotationObject (scene pixels -> physical if mpp)."""
+    return features_from_geometry(getattr(obj, "geometry", None), mpp)
+
+
+FEATURE_INDEX = {key: i for i, (key, _label) in enumerate(FEATURES)}
+
+
+def features_tuple(geom: dict | None) -> tuple[float, float, float, float, float]:
+    f = features_from_geometry(geom)
+    return (f["area"], f["perimeter"], f["aspect"],
+            f["vertices"], f["compactness"])

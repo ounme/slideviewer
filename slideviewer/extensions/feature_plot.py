@@ -5,14 +5,25 @@ objects already present in the annotation store: area/perimeter/aspect ratio/
 vertex count/compactness are computed directly from geometry, drawn as a
 scatter plot, and a rectangular gate turns the selected objects into a new
 annotation set.
+
+Large sidecars (tens of thousands of cells) are computed on a worker thread
+and cached incrementally; the scatter plot rasterizes points into a cached
+QImage (numpy scatter) so repaints and gate dragging stay interactive.
 """
 
 from __future__ import annotations
 
-import math
-
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtCore import (
+    QObject,
+    QPointF,
+    QRectF,
+    QRunnable,
+    Qt,
+    QThreadPool,
+    QTimer,
+    Signal,
+)
+from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
@@ -22,13 +33,17 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..features import FEATURES, object_features
+import numpy as np
+
+from ..features import FEATURES, FEATURE_INDEX, features_tuple
 from ..i18n import tr
 from . import Extension, ExtensionAPI
 
+_SYNC_FEATURE_LIMIT = 1500
+
 
 class ScatterPlot(QWidget):
-    """Small dependency-free scatter plot with a drag-rectangle gate."""
+    """Dependency-free scatter plot with a cached raster and rectangle gate."""
 
     gateChanged = Signal(object)  # list of object ids in the gate
 
@@ -37,12 +52,17 @@ class ScatterPlot(QWidget):
         self.setMinimumHeight(180)
         self.setMouseTracking(True)
         self._points: list[tuple[float, float, str, tuple[int, int, int]]] = []
+        self._xs = np.zeros(0, dtype=np.float64)
+        self._ys = np.zeros(0, dtype=np.float64)
+        self._ids: list[str] = []
+        self._rgba = np.zeros(0, dtype=np.uint32)
         self._x_key = "area"
         self._y_key = "perimeter"
         self._bounds = (0.0, 1.0, 0.0, 1.0)
         self._gate: tuple[float, float, float, float] | None = None
         self._drag_start: tuple[float, float] | None = None
         self._selected: list[str] = []
+        self._cache: QImage | None = None
 
     def set_points(self, points, x_key: str, y_key: str) -> None:
         self._points = list(points)
@@ -50,10 +70,24 @@ class ScatterPlot(QWidget):
         self._y_key = y_key
         self._gate = None
         self._selected = []
-        xs = [p[0] for p in self._points]
-        ys = [p[1] for p in self._points]
-        x0, x1 = (min(xs), max(xs)) if xs else (0.0, 1.0)
-        y0, y1 = (min(ys), max(ys)) if ys else (0.0, 1.0)
+        n = len(self._points)
+        if n:
+            self._xs = np.fromiter((p[0] for p in self._points),
+                                   dtype=np.float64, count=n)
+            self._ys = np.fromiter((p[1] for p in self._points),
+                                   dtype=np.float64, count=n)
+            self._ids = [p[2] for p in self._points]
+            self._rgba = np.fromiter(
+                ((0xFF << 24) | (p[3][0] << 16) | (p[3][1] << 8) | p[3][2]
+                 for p in self._points), dtype=np.uint32, count=n)
+            x0, x1 = float(self._xs.min()), float(self._xs.max())
+            y0, y1 = float(self._ys.min()), float(self._ys.max())
+        else:
+            self._xs = np.zeros(0)
+            self._ys = np.zeros(0)
+            self._ids = []
+            self._rgba = np.zeros(0, dtype=np.uint32)
+            x0, x1, y0, y1 = 0.0, 1.0, 0.0, 1.0
         if x1 <= x0:
             x0, x1 = x0 - 0.5, x1 + 0.5
         if y1 <= y0:
@@ -61,6 +95,7 @@ class ScatterPlot(QWidget):
         padx = (x1 - x0) * 0.05
         pady = (y1 - y0) * 0.05
         self._bounds = (x0 - padx, x1 + padx, y0 - pady, y1 + pady)
+        self._cache = None
         self.update()
 
     def selected_ids(self) -> list[str]:
@@ -97,12 +132,13 @@ class ScatterPlot(QWidget):
         return bx0 + fx * (bx1 - bx0), by0 + fy * (by1 - by0)
 
     def _update_selected(self) -> None:
-        if self._gate is None:
+        if self._gate is None or not len(self._xs):
             self._selected = []
         else:
             x0, y0, x1, y1 = self._gate
-            self._selected = [p[2] for p in self._points
-                              if x0 <= p[0] <= x1 and y0 <= p[1] <= y1]
+            mask = ((self._xs >= x0) & (self._xs <= x1)
+                    & (self._ys >= y0) & (self._ys <= y1))
+            self._selected = [self._ids[i] for i in np.flatnonzero(mask)]
         self.gateChanged.emit(list(self._selected))
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
@@ -136,10 +172,44 @@ class ScatterPlot(QWidget):
             return
         super().mouseReleaseEvent(event)
 
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        self._cache = None
+        super().resizeEvent(event)
+
+    def _ensure_cache(self) -> None:
+        w, h = max(1, self.width()), max(1, self.height())
+        if self._cache is not None and self._cache.width() == w \
+                and self._cache.height() == h:
+            return
+        img = QImage(w, h, QImage.Format.Format_ARGB32_Premultiplied)
+        img.fill(QColor(30, 31, 35))
+        r = self._plot_rect()
+        if len(self._xs):
+            bx0, bx1, by0, by1 = self._bounds
+            px = (r.left() + (self._xs - bx0) / max(bx1 - bx0, 1e-12)
+                  * r.width()).astype(np.int32)
+            py = (r.bottom() - (self._ys - by0) / max(by1 - by0, 1e-12)
+                  * r.height()).astype(np.int32)
+            inside = ((px >= int(r.left()) + 1) & (px <= int(r.right()) - 1)
+                      & (py >= int(r.top()) + 1) & (py <= int(r.bottom()) - 1))
+            if inside.any():
+                buf = np.frombuffer(img.bits(), dtype=np.uint32).reshape(h, w)
+                x = px[inside]
+                y = py[inside]
+                col = self._rgba[inside]
+                for ox, oy in ((-1, 0), (0, 0), (1, 0),
+                               (0, -1), (0, 1)):
+                    xx, yy = x + ox, y + oy
+                    ok = (xx >= 1) & (xx < w - 1) & (yy >= 1) & (yy < h - 1)
+                    if ok.any():
+                        buf[yy[ok], xx[ok]] = col[ok]
+        self._cache = img
+
     def paintEvent(self, event) -> None:  # noqa: N802
+        self._ensure_cache()
         p = QPainter(self)
+        p.drawImage(0, 0, self._cache)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        p.fillRect(self.rect(), QColor(30, 31, 35))
         r = self._plot_rect()
         pen = QPen(QColor(90, 94, 102), 1)
         p.setPen(pen)
@@ -168,21 +238,46 @@ class ScatterPlot(QWidget):
                           Qt.PenStyle.DashLine))
             p.setBrush(QColor(255, 210, 90, 24))
             p.drawRect(gate_rect)
-        for x, y, oid, rgb in self._points:
-            pt = self._to_widget(x, y)
-            color = QColor(*rgb)
-            if self._gate is not None:
-                gx0, gy0, gx1, gy1 = self._gate
-                inside = gx0 <= x <= gx1 and gy0 <= y <= gy1
-                color.setAlpha(255 if inside else 60)
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(color)
-            p.drawEllipse(pt, 2.6, 2.6)
-        if not self._points:
+        if not len(self._xs):
             p.setPen(QColor(140, 145, 154))
             p.drawText(r, Qt.AlignmentFlag.AlignCenter,
                        tr("No annotation objects"))
         p.end()
+
+
+# -- background feature computation ------------------------------------------
+
+class _FeatureSignals(QObject):
+    done = Signal(int, object)  # token, list[(id, tuple(features), rgb)]
+
+
+class _FeatureRelay(QObject):
+    def __init__(self, fn) -> None:
+        super().__init__()
+        self._fn = fn
+
+    def deliver(self, token: int, data) -> None:
+        self._fn(token, data)
+
+
+class _FeatureTask(QRunnable):
+    def __init__(self, token: int, items: list, signals: _FeatureSignals) -> None:
+        super().__init__()
+        self._token = token
+        self._items = items
+        self._signals = signals
+
+    def run(self) -> None:
+        out = []
+        try:
+            for oid, geom, rgb in self._items:
+                out.append((oid, features_tuple(geom), rgb))
+        except Exception:
+            out = []
+        try:
+            self._signals.done.emit(self._token, out)
+        except RuntimeError:
+            pass
 
 
 class FeaturePlotExtension(Extension):
@@ -203,6 +298,19 @@ class FeaturePlotExtension(Extension):
         self._gate_ids: list[str] = []
         self._counter = 0
         self._suppress = False
+        self._cache: dict | None = None
+        self._cache_store = None
+        self._cache_rev = -1
+        self._worker_store = None
+        self._worker_rev = -1
+        self._computing = False
+        self._token = 0
+        self._pool = QThreadPool()
+        self._pool.setMaxThreadCount(1)
+        self._signals = _FeatureSignals()
+        self._relay = _FeatureRelay(self._on_features_done)
+        self._signals.done.connect(self._relay.deliver)
+        self._refresh_scheduled = False
 
     # -- lifecycle ---------------------------------------------------------
     def activate(self, api: ExtensionAPI) -> None:
@@ -216,6 +324,9 @@ class FeaturePlotExtension(Extension):
     def deactivate(self) -> None:
         if self.api is None:
             return
+        self._token += 1
+        self._computing = False
+        self._suppress = True
         self._bind_store(None)
         if self._slide_hook_off is not None:
             try:
@@ -226,11 +337,16 @@ class FeaturePlotExtension(Extension):
         self.api.remove_sidebar_tab(self.id)
         self._panel = None
         self.api = None
+        self._suppress = False
 
     def _on_slide_changed(self) -> None:
         if self.api is not None:
+            self._token += 1
+            self._computing = False
             self._bind_store(self.api.store)
-            self.refresh()
+            self._cache = None
+            self._cache_store = None
+            self.schedule_refresh()
 
     def _bind_store(self, store) -> None:
         if self._store is store:
@@ -247,9 +363,43 @@ class FeaturePlotExtension(Extension):
             except Exception:
                 pass
 
-    def _on_store_event(self, *_args) -> None:
-        if not self._suppress:
-            self.refresh()
+    def _on_store_event(self, kind=None, objects=(), ids=()) -> None:
+        if self._suppress or self.api is None:
+            return
+        store = self.api.store
+        if store is None:
+            return
+        if self._cache is not None and self._cache_store is store:
+            try:
+                if kind == "remove":
+                    for oid in ids:
+                        self._cache.pop(str(oid), None)
+                elif kind in ("add", "update"):
+                    if len(objects) > _SYNC_FEATURE_LIMIT:
+                        self._cache = None
+                    else:
+                        for obj in objects:
+                            if obj.geometry is None:
+                                self._cache.pop(obj.id, None)
+                                continue
+                            rgb = self._rgb_for(obj)
+                            self._cache[obj.id] = (features_tuple(obj.geometry), rgb)
+                self._cache_rev = store.revision
+            except Exception:
+                self._cache = None
+        else:
+            self._cache = None
+        self.schedule_refresh()
+
+    def schedule_refresh(self) -> None:
+        if self._refresh_scheduled:
+            return
+        self._refresh_scheduled = True
+        QTimer.singleShot(140, self._run_scheduled_refresh)
+
+    def _run_scheduled_refresh(self) -> None:
+        self._refresh_scheduled = False
+        self.refresh()
 
     # -- panel -------------------------------------------------------------
     def _build_panel(self) -> QWidget:
@@ -275,8 +425,8 @@ class FeaturePlotExtension(Extension):
             self._y_combo.addItem(tr(_label), key)
         row.addWidget(self._y_combo)
         lay.addLayout(row)
-        self._x_combo.setCurrentIndex(0)  # area
-        self._y_combo.setCurrentIndex(1)  # perimeter
+        self._x_combo.setCurrentIndex(0)
+        self._y_combo.setCurrentIndex(1)
         self._plot = ScatterPlot()
         self._plot.gateChanged.connect(self._on_gate_changed)
         lay.addWidget(self._plot, 1)
@@ -291,8 +441,8 @@ class FeaturePlotExtension(Extension):
         self._refresh_btn.clicked.connect(self.refresh)
         row2.addWidget(self._refresh_btn)
         lay.addLayout(row2)
-        self._x_combo.currentIndexChanged.connect(self.refresh)
-        self._y_combo.currentIndexChanged.connect(self.refresh)
+        self._x_combo.currentIndexChanged.connect(self._apply_axes)
+        self._y_combo.currentIndexChanged.connect(self._apply_axes)
         return w
 
     def retranslate(self) -> None:
@@ -312,7 +462,7 @@ class FeaturePlotExtension(Extension):
             tr("{n} objects in gate", n=len(self._gate_ids)))
         self._create_btn.setText(tr("Create set from gate"))
         self._refresh_btn.setText(tr("Refresh"))
-        self.refresh()
+        self._plot.update()
 
     def _rgb_for(self, obj) -> tuple[int, int, int]:
         store = self._store
@@ -327,20 +477,102 @@ class FeaturePlotExtension(Extension):
         if self._panel is None or self.api is None:
             return
         store = self.api.store
-        view = self.api.view
-        source = self.api.source
-        mpp = source.mpp if source is not None else None
+        if store is None:
+            self._cache = None
+            self._apply_points([])
+            return
+        if self._cache is not None and self._cache_store is store \
+                and self._cache_rev == store.revision:
+            self._apply_points(self._points_from_cache(store))
+            return
+        objects = list(store.objects)
+        if len(objects) <= _SYNC_FEATURE_LIMIT:
+            self._cache = {}
+            for obj in objects:
+                if obj.geometry is not None:
+                    self._cache[obj.id] = (features_tuple(obj.geometry),
+                                           self._rgb_for(obj))
+            self._cache_store = store
+            self._cache_rev = store.revision
+            self._apply_points(self._points_from_cache(store))
+            return
+        # Large sidecar: compute features off the GUI thread.
+        if self._computing and self._worker_store is store \
+                and self._worker_rev == store.revision:
+            return  # already running for this revision
+        self._token += 1
+        token = self._token
+        self._computing = True
+        self._worker_store = store
+        self._worker_rev = store.revision
+        items = [(obj.id, obj.geometry, self._rgb_for(obj))
+                 for obj in objects if obj.geometry is not None]
+        self._gate_label.setText(tr("Computing features…"))
+        self._pool.clear()
+        self._pool.start(_FeatureTask(token, items, self._signals))
+
+    def _on_features_done(self, token: int, data) -> None:
+        if token != self._token or self.api is None:
+            return
+        self._computing = False
+        store = self.api.store
+        if store is None or self._worker_store is not store:
+            return
+        if store.revision != self._worker_rev:
+            # the store changed while the worker was computing
+            self._cache = None
+            self.schedule_refresh()
+            return
+        cache = {}
+        for oid, feats, rgb in data or ():
+            cache[oid] = (feats, rgb)
+        self._cache = cache
+        self._cache_store = store
+        self._cache_rev = self._worker_rev
+        self._apply_points(self._points_from_cache(store))
+
+    def _apply_axes(self) -> None:
+        if self._panel is None or self.api is None:
+            return
+        store = self.api.store
+        if store is not None and self._cache is not None \
+                and self._cache_store is store:
+            self._apply_points(self._points_from_cache(store))
+
+    def _points_from_cache(self, store) -> list:
         x_key = self._x_combo.currentData() or "area"
         y_key = self._y_combo.currentData() or "perimeter"
+        xi = FEATURE_INDEX.get(x_key, 0)
+        yi = FEATURE_INDEX.get(y_key, 1)
+        source = self.api.source if self.api is not None else None
+        mpp = source.mpp if source is not None else None
+        scale_area = (mpp * mpp) if mpp else 1.0
+        scale_len = mpp if mpp else 1.0
+        cache = self._cache or {}
         points = []
-        if store is not None:
-            for obj in store.objects:
-                if obj.geometry is None:
-                    continue
-                feats = object_features(obj, mpp)
-                points.append((float(feats.get(x_key, 0.0)),
-                               float(feats.get(y_key, 0.0)),
-                               obj.id, self._rgb_for(obj)))
+        for obj in store.objects:
+            rec = cache.get(obj.id)
+            if rec is None:
+                continue
+            feats, rgb = rec
+            x = feats[xi]
+            y = feats[yi]
+            if xi == 0:
+                x *= scale_area
+            elif xi == 1:
+                x *= scale_len
+            if yi == 0:
+                y *= scale_area
+            elif yi == 1:
+                y *= scale_len
+            points.append((float(x), float(y), obj.id, rgb))
+        return points
+
+    def _apply_points(self, points: list) -> None:
+        if self._panel is None or self.api is None:
+            return
+        x_key = self._x_combo.currentData() or "area"
+        y_key = self._y_combo.currentData() or "perimeter"
         self._gate_ids = []
         self._plot.set_points(points, x_key, y_key)
         self._gate_label.setText(tr("{n} objects in gate", n=0))
@@ -380,10 +612,15 @@ class FeaturePlotExtension(Extension):
             store.mark_dirty()
         finally:
             self._suppress = False
+        if self._cache is not None:
+            for obj in touched:
+                self._cache[obj.id] = (features_tuple(obj.geometry),
+                                       self._rgb_for(obj))
+            self._cache_rev = store.revision
         win = self.api.window
         if hasattr(win, "_update_legend"):
             win._update_legend()
-        self.refresh()
+        self._apply_points(self._points_from_cache(store))
         self.api.status(
             tr("Feature plot: created set '{name}' ({count} objects)",
                name=name, count=len(touched)), 5000)

@@ -424,6 +424,7 @@ _RU = {
     "Gate {n}": "Гейт {n}",
     "Feature plot: created set '{name}' ({count} objects)":
         "График признаков: создан набор «{name}» ({count} объектов)",
+    "Computing features…": "Вычисление признаков…",
     "No annotation objects": "Нет объектов аннотаций",
     # minimap
     "no slide": "нет слайда",
@@ -750,6 +751,7 @@ _ZH = {
     "Gate {n}": "门控 {n}",
     "Feature plot: created set '{name}' ({count} objects)":
         "特征图：已创建集合“{name}”（{count} 个对象）",
+    "Computing features…": "正在计算特征…",
     "No annotation objects": "没有标注对象",
     "no slide": "无切片",
 }
@@ -1086,6 +1088,7 @@ _ES = {
     "Gate {n}": "Compuerta {n}",
     "Feature plot: created set '{name}' ({count} objects)":
         "Gráfico de características: conjunto «{name}» creado ({count} objetos)",
+    "Computing features…": "Calculando características…",
     "No annotation objects": "Sin objetos de anotación",
     "no slide": "sin portaobjetos",
 }
